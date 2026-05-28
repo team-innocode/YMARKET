@@ -29,14 +29,34 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         body: JSON.stringify({ username, password }),
       });
 
+      if (!response.ok) {
+        if (response.status === 404) {
+          setError("خطأ 404: الخادم الخلفي (API) غير متوفر على هذا المستضيف. تأكد من تشغيل خادم Node.js مع قاعدة البيانات (المنصة مثل Vercel لا تدعم خادم SQLite المباشر).");
+          return;
+        }
+        try {
+          const errData = await response.json();
+          setError(errData.message || `خطأ من الخادم (رمز: ${response.status})`);
+        } catch {
+          setError(`حدث خطأ في الخادم (رمز: ${response.status}).`);
+        }
+        return;
+      }
+
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        setError("خطأ في الاستجابة: الخادم لم يعيد بيانات JSON صالحة. هل الخادم الخلفي Express يعمل؟");
+        return;
+      }
+
       const data = await response.json();
-      if (response.ok && data.success) {
+      if (data.success) {
         onLoginSuccess(data.user);
       } else {
         setError(data.message || "اسم المستخدم أو كلمة المرور غير صحيحة.");
       }
     } catch (err) {
-      setError("حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة لاحقاً.");
+      setError("حدث خطأ في الاتصال بالشبكة. يرجى التأكد من تشغيل خادم Node.js الخلفي بنجاح.");
     } finally {
       setLoading(false);
     }
