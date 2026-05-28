@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import { User } from "./types";
 import Sidebar from "./components/Sidebar";
 import Login from "./components/Login";
@@ -86,7 +87,12 @@ export default function App() {
 
   // If session is unauthenticated, load login UI screen
   if (!currentUser) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <>
+        <Login onLoginSuccess={handleLoginSuccess} />
+        <Analytics />
+      </>
+    );
   }
 
   return (
@@ -151,6 +157,7 @@ export default function App() {
           {renderActiveView()}
         </div>
       </div>
+      <Analytics />
     </div>
   );
 }
