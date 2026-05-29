@@ -212,7 +212,7 @@ export default function Settings({ currentUser }: SettingsProps) {
             <AlertTriangle className="text-red-700" size={24} />
           </div>
           <h3 className="text-base font-black text-slate-900">غير مسموح بالدخول للموظفين</h3>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-950 font-bold leading-relaxed">
             تعديل الإعدادات الأساسية للسوبر ماركت كالهوية، العنوان، الضرائب العامة، والعملات، هي مسؤولية إدارية خاصة بمدير النظام فقط. الرجاء التواصل مع المشرف لطلب التعديلات.
           </p>
         </div>
@@ -221,15 +221,15 @@ export default function Settings({ currentUser }: SettingsProps) {
   }
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-6 font-sans select-none text-right" id="settings-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none text-right scrollbar-none" id="settings-view" style={{ direction: "rtl" }}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
         <div className="text-right space-y-1">
           <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
             <SettingsIcon size={22} className="text-slate-950" />
             <span>إعدادات السوبر ماركت الأساسية والهوية</span>
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-900 font-extrabold">
             تخصيص الهوية التجارية للمحل، الفروع، الضرائب الحسابية وتذييل فواتير الحراري المطبوعة
           </p>
         </div>
@@ -243,8 +243,8 @@ export default function Settings({ currentUser }: SettingsProps) {
       </div>
 
       {message && (
-        <div className="bg-emerald-50 border-r-4 border-emerald-500 p-4 rounded-xl text-emerald-800 text-xs flex items-center gap-3 font-semibold" id="settings-success">
-          <CheckCircle size={16} className="text-emerald-700 shrink-0" />
+        <div className="bg-green-50 border-r-4 border-green-500 p-4 rounded-xl text-green-800 text-xs flex items-center gap-3 font-semibold" id="settings-success">
+          <CheckCircle size={16} className="text-green-700 shrink-0" />
           <p>{message}</p>
         </div>
       )}
@@ -257,12 +257,12 @@ export default function Settings({ currentUser }: SettingsProps) {
       )}
 
       {loading ? (
-        <div className="p-16 text-center text-slate-400 bg-white rounded-3xl border border-slate-200 shadow-xs animate-pulse font-bold text-xs">
+        <div className="p-16 text-center text-[#222] bg-white rounded-3xl border border-slate-200 shadow-xs animate-pulse font-extrabold text-xs">
           جاري جلب إعدادات السوبرماركت والهوية من قاعدة البيانات...
         </div>
       ) : (
-        <form onSubmit={handleSave} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6" id="settings-form">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <form onSubmit={handleSave} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 md:p-6 space-y-6" id="settings-form">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             
             {/* Section 1: Store Branding */}
             <div className="space-y-4">
@@ -283,7 +283,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
                       <Store size={14} />
                     </div>
                   </div>
@@ -300,7 +300,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
                       <Phone size={14} />
                     </div>
                   </div>
@@ -317,7 +317,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
                       <MapPin size={14} />
                     </div>
                   </div>
@@ -346,7 +346,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
                       <Percent size={14} />
                     </div>
                   </div>
@@ -363,7 +363,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
                       <Coins size={14} />
                     </div>
                   </div>
@@ -380,7 +380,7 @@ export default function Settings({ currentUser }: SettingsProps) {
                       required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                     />
-                    <div className="absolute top-3.5 right-0 pr-3.5 pointer-events-none text-slate-400">
+                    <div className="absolute top-3.5 right-0 pr-3.5 pointer-events-none text-[#222]">
                       <FileText size={14} />
                     </div>
                   </div>
@@ -405,7 +405,7 @@ export default function Settings({ currentUser }: SettingsProps) {
       )}
 
       {/* SECTION 3: FIXED PARTNERS MANAGER */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6" id="settings-partners-fixed-section">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 md:p-6 space-y-6" id="settings-partners-fixed-section">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
           <div className="text-right space-y-1">
             <h3 className="text-base font-extrabold text-slate-950 flex items-center gap-2">
@@ -430,8 +430,8 @@ export default function Settings({ currentUser }: SettingsProps) {
         </div>
 
         {partnersSuccess && (
-          <div className="bg-emerald-50 border-r-4 border-emerald-500 p-4 rounded-xl text-emerald-800 text-xs flex items-center gap-3 font-semibold" id="partners-success">
-            <CheckCircle size={16} className="text-emerald-700 shrink-0" />
+          <div className="bg-green-50 border-r-4 border-green-500 p-4 rounded-xl text-green-800 text-xs flex items-center gap-3 font-semibold" id="partners-success">
+            <CheckCircle size={16} className="text-green-700 shrink-0" />
             <p>{partnersSuccess}</p>
           </div>
         )}
@@ -520,7 +520,7 @@ export default function Settings({ currentUser }: SettingsProps) {
             </h4>
 
             {partnersLoading ? (
-              <div className="p-8 text-center text-slate-400 bg-slate-50 rounded-2xl border border-slate-150 animate-pulse font-bold text-xs">
+              <div className="p-8 text-center text-[#222] bg-slate-50 rounded-2xl border border-slate-150 animate-pulse font-extrabold text-xs">
                 جاري جلب سجل الشركاء الدائم من لقاعدة البيانات...
               </div>
             ) : partners.length === 0 ? (
@@ -539,11 +539,11 @@ export default function Settings({ currentUser }: SettingsProps) {
                       
                       <div className="grid grid-cols-2 gap-2 text-[10px] bg-slate-50 p-2.5 rounded-xl border border-slate-150">
                         <div className="text-right">
-                          <span className="block text-[8px] text-slate-400 font-bold">أرباح ثابتة</span>
+                          <span className="block text-[8px] text-[#222] font-black">أرباح ثابتة</span>
                           <span className="font-extrabold text-red-600 font-mono">{p.fixed_profit_percentage}%</span>
                         </div>
                         <div className="text-right border-r pr-2 border-slate-200">
-                          <span className="block text-[8px] text-slate-400 font-bold">نسبة مشتريات</span>
+                          <span className="block text-[8px] text-[#222] font-black">نسبة مشتريات</span>
                           <span className="font-extrabold text-green-600 font-mono">{p.purchase_percentage}%</span>
                         </div>
                       </div>
@@ -556,14 +556,14 @@ export default function Settings({ currentUser }: SettingsProps) {
                           setPartnersError("");
                           setPartnersSuccess("");
                         }}
-                        className="p-1.5 hover:bg-slate-100 hover:text-indigo-650 rounded-lg text-slate-500 transition-all cursor-pointer"
+                        className="p-1.5 hover:bg-slate-100 hover:text-slate-650 rounded-lg text-slate-500 transition-all cursor-pointer"
                         title="تعديل الشريك"
                       >
                         <Edit size={14} />
                       </button>
                       <button
                         onClick={() => handleDeletePartner(p.id)}
-                        className="p-1.5 hover:bg-red-50 hover:text-red-650 rounded-lg text-slate-500 transition-all cursor-pointer"
+                        className="p-1.5 hover:bg-red-50 hover:text-red-600 rounded-lg text-slate-500 transition-all cursor-pointer"
                         title="إزالة الشريك"
                       >
                         <Trash2 size={14} />

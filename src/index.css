@@ -2,212 +2,105 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Cairo", "Inter", system-ui, sans-serif;
+  --font-sans: "Cairo", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Courier New", Courier, monospace;
 
-  /* BACKGROUNDS (الخلفيه الاساسيه) */
+  /* Overrides for background and cards */
+  --color-white: #c3c6bb;
   --color-slate-50: #b6b7af;
   --color-gray-50: #b6b7af;
-
-  /* CARDS & SECTIONS (الخلفيه الخاصه بالكروت والاقسام) */
-  --color-white: #c3c6bb;
-
-  /* LIGHT SHADES FOR HOVER, BADGES & INNER FIELDS (درجات فاتحة متناغمة) */
-  --color-slate-100: #d1d4c8;
-  --color-slate-150: #d1d4c8;
-  --color-slate-200: #d1d4c8;
-  --color-slate-250: #d1d4c8;
-  --color-slate-300: #d1d4c8;
-  --color-slate-400: #d1d4c8;
-
-  --color-gray-100: #d1d4c8;
-  --color-gray-150: #d1d4c8;
-  --color-gray-200: #d1d4c8;
-  --color-gray-300: #d1d4c8;
-
-  /* TEXT & FOREGROUND */
-  --color-slate-300: #222222;
-  --color-slate-400: #222222;
-  --color-slate-500: #222222;
-  --color-slate-600: #222222;
-  --color-slate-705: #222222;
+  
+  /* Borders and slight hovers */
+  --color-slate-100: #a9aa9d;
+  --color-slate-200: #9a9b8e;
+  
+  /* Subtle Text / Icons */
+  --color-slate-300: #999999;
+  --color-slate-400: #555555;
+  
+  /* Medium Text */
+  --color-slate-500: #555555;
+  --color-slate-600: #555555;
+  
+  /* Primary Text / Secondary Color */
   --color-slate-700: #222222;
   --color-slate-800: #222222;
   --color-slate-900: #222222;
   --color-slate-950: #222222;
 
-  --color-gray-300: #222222;
-  --color-gray-400: #222222;
-  --color-gray-500: #222222;
-  --color-gray-650: #222222;
-  --color-gray-600: #222222;
-  --color-gray-700: #222222;
-  --color-gray-800: #222222;
-  --color-gray-900: #222222;
+  --color-black: #111111;
 
-  --color-neutral-300: #222222;
-  --color-neutral-400: #222222;
-  --color-neutral-500: #222222;
-  --color-neutral-600: #222222;
-  --color-neutral-700: #222222;
-  --color-neutral-800: #222222;
-  --color-neutral-900: #222222;
+  /* Force Contextual Colors to match visual identity */
+  --color-red-50: #b6b7af;
+  --color-red-100: #a9aa9d;
+  --color-red-200: #9a9b8e;
+  --color-red-400: #555555;
+  --color-red-500: #555555;
+  --color-red-600: #222222;
+  --color-red-700: #222222;
+  --color-red-800: #222222;
 
-  /* ORGANIC & HIGH CONTRAST HARMONIOUS SHADES FOR RED, ROSE, GREEN, EMERALD */
-  --color-red-50: #f4ecec;
-  --color-red-100: #e9d9d9;
-  --color-red-200: #d3b3b3;
-  --color-red-300: #bd8d8d;
-  --color-red-400: #a23333;
-  --color-red-500: #a23333;
-  --color-red-600: #a23333;
-  --color-red-650: #8c2a2a;
-  --color-red-700: #8c2a2a;
-  --color-red-800: #621d1d;
-  --color-red-900: #491515;
+  --color-green-50: #b6b7af;
+  --color-green-100: #a9aa9d;
+  --color-green-200: #9a9b8e;
+  --color-green-400: #555555;
+  --color-green-500: #555555;
+  --color-green-600: #222222;
+  --color-green-700: #222222;
+  --color-green-800: #222222;
 
-  --color-rose-50: #f4ecec;
-  --color-rose-100: #e9d9d9;
-  --color-rose-200: #d3b3b3;
-  --color-rose-500: #a23333;
-  --color-rose-600: #a23333;
-  --color-rose-700: #8c2a2a;
+  --color-yellow-50: #b6b7af;
+  --color-yellow-100: #a9aa9d;
+  --color-yellow-200: #9a9b8e;
+  --color-yellow-400: #555555;
+  --color-yellow-500: #555555;
+  --color-yellow-600: #222222;
+  --color-yellow-700: #222222;
+  --color-yellow-800: #222222;
 
-  --color-green-50: #eff4f0;
-  --color-green-100: #e0eae2;
-  --color-green-200: #b9d1bf;
-  --color-green-300: #93b79c;
-  --color-green-500: #355c3f;
-  --color-green-600: #355c3f;
-  --color-green-700: #294831;
-  --color-green-800: #1d3322;
-  --color-green-900: #152419;
+  --color-indigo-50: #b6b7af;
+  --color-indigo-100: #a9aa9d;
+  --color-indigo-200: #9a9b8e;
+  --color-indigo-400: #555555;
+  --color-indigo-500: #555555;
+  --color-indigo-600: #222222;
+  --color-indigo-700: #222222;
 
-  --color-emerald-50: #eff4f0;
-  --color-emerald-100: #e0eae2;
-  --color-emerald-200: #b9d1bf;
-  --color-emerald-500: #355c3f;
-  --color-emerald-600: #355c3f;
-  --color-emerald-700: #294831;
-  --color-emerald-800: #1d3322;
+  --color-blue-50: #b6b7af;
+  --color-blue-100: #a9aa9d;
+  --color-blue-200: #9a9b8e;
+  --color-blue-400: #555555;
+  --color-blue-500: #555555;
+  --color-blue-600: #222222;
+  --color-blue-700: #222222;
+  --color-blue-800: #222222;
+
+  --color-teal-50: #b6b7af;
+  --color-teal-100: #a9aa9d;
+  --color-teal-200: #9a9b8e;
+  --color-teal-400: #555555;
+  --color-teal-500: #555555;
+  --color-teal-600: #222222;
+  --color-teal-700: #222222;
+  --color-teal-800: #222222;
+
+  --color-orange-50: #b6b7af;
+  --color-orange-100: #a9aa9d;
+  --color-orange-200: #9a9b8e;
+  --color-orange-400: #555555;
+  --color-orange-500: #555555;
+  --color-orange-600: #222222;
+  --color-orange-700: #222222;
+  --color-orange-800: #222222;
+
+  --color-gray-100: #a9aa9d;
+  --color-gray-200: #9a9b8e;
 }
 
-/* Global resets for body, forms, inputs to honor the organic YMARKET palette */
-html, body {
-  background-color: #b6b7af !important;
-  color: #222222 !important;
-}
-
-input, select, textarea {
-  background-color: #b6b7af !important;
-  color: #222222 !important;
-  border-color: #222222 !important;
-}
-
-input::placeholder, textarea::placeholder {
-  color: rgba(34, 34, 34, 0.6) !important;
-}
-
-/* Ensure borders are crisp, visible and secondary color #222 */
-.border, .border-b, .border-t, .border-l, .border-r, [class*="border-"] {
-  border-color: #222222 !important;
-}
-
-/* Custom Soft Neumorphic and Claymorphic utilities */
-.custom-pos-shadow {
-  box-shadow: 4px 4px 0px #222222;
-}
-
-.custom-pos-inset {
-  box-shadow: inset 2px 2px 0px #222222;
-}
-
-.soft-card-shadow {
-  box-shadow: 6px 6px 0px #222222;
-}
-
-/* High contrast correction for elements with a background of #222222 */
-.bg-slate-950, .bg-slate-900, .bg-black, [class*="bg-slate-950"], [class*="bg-slate-900"] {
-  background-color: #222222 !important;
-  color: #999999 !important;
-  border-color: #999999 !important;
-}
-
-.bg-slate-950 *, .bg-slate-900 *, .bg-black *, [class*="bg-slate-950"] *, [class*="bg-slate-900"] * {
-  color: #999999 !important;
-  border-color: rgba(153, 153, 153, 0.4) !important;
-}
-
-/* Specificity override for actual border classes inside #222 backgrounds */
-.bg-slate-950 .border, .bg-slate-950 [class*="border-"],
-.bg-slate-900 .border, .bg-slate-900 [class*="border-"],
-.bg-black .border, .bg-black [class*="border-"],
-[class*="bg-slate-950"] .border, [class*="bg-slate-950"] [class*="border-"],
-[class*="bg-slate-900"] .border, [class*="bg-slate-900"] [class*="border-"] {
-  border-color: #999999 !important;
-}
-
-/* Force stroke/color on SVGs inside dark #222 areas to be #999 */
-.bg-slate-950 svg, .bg-slate-900 svg, .bg-black svg, [class*="bg-slate-950"] svg, [class*="bg-slate-900"] svg,
-.bg-slate-950 * svg, .bg-slate-900 * svg, .bg-black * svg {
-  color: #999999 !important;
-  stroke: #999999 !important;
-}
-
-/* Fallback: Force text/icon that has #999 color, or light elements on light bg, to be #222222 instead of being wash out */
-body :not(.bg-slate-950):not(.bg-slate-900):not(.bg-black):not([class*="bg-slate-950"]):not([class*="bg-slate-900"]):not([class*="bg-black"]) > .color-999-fallback,
-body :not(.bg-slate-950):not(.bg-slate-900):not(.bg-black):not([class*="bg-slate-950"]):not([class*="bg-slate-900"]):not([class*="bg-black"]) > svg[stroke="#999999"],
-body :not(.bg-slate-950):not(.bg-slate-900):not(.bg-black):not([class*="bg-slate-950"]):not([class*="bg-slate-900"]):not([class*="bg-black"]) > svg[stroke="#999"],
-body :not(.bg-slate-950):not(.bg-slate-900):not(.bg-black):not([class*="bg-slate-950"]):not([class*="bg-slate-900"]):not([class*="bg-black"]) > svg[stroke="#9ca3af"],
-body :not(.bg-slate-950):not(.bg-slate-900):not(.bg-black):not([class*="bg-slate-950"]):not([class*="bg-slate-900"]):not([class*="bg-black"]) > svg[stroke="#94a3b8"] {
-  color: #222222 !important;
-  stroke: #222222 !important;
-}
-
-/* IMPROVE FLOATING MENUS & AUTOCOMPLETE POPUPS CONTRAST (منع البهوت والتقارب اللوني) */
-/* This targets floating select option packages and autocomplete dropdown overlays (z-20) */
-.absolute.z-20, 
-[class*="absolute"][class*="z-20"],
-[class*="absolute"][class*="shadow-xl"] {
-  background-color: #f7f9f3 !important; /* Brighter vanilla/white hue for absolute popups to lift them off the background */
-  border: 2px solid #222222 !important;
-  box-shadow: 6px 6px 0px #222222 !important; /* Nice solid comic shadow for clean layout separation */
-}
-
-/* Ensure list items inside active floating menus have distinct borders and bold visible text */
-.absolute.z-20 > div,
-[class*="absolute"][class*="z-20"] > div,
-[class*="absolute"][class*="shadow-xl"] > div {
-  border-bottom: 1px solid #c2c4bb !important;
-}
-
-/* HIGH-CONTRAST HOVER: When hovering, color the cell completely with solid dark color and white text! */
-.absolute.z-20 > div:hover,
-[class*="absolute"][class*="z-20"] > div:hover,
-[class*="absolute"][class*="shadow-xl"] > div:hover {
-  background-color: #222222 !important;
-  color: #f7f9f3 !important;
-}
-
-/* Ensure all nested text colors turn bright on hover inside drop-down listings */
-.absolute.z-20 > div:hover *,
-[class*="absolute"][class*="z-20"] > div:hover *,
-[class*="absolute"][class*="shadow-xl"] > div:hover * {
-  color: #f7f9f3 !important;
-}
-
-/* STYLE SYSTEM SELECT DROPDOWN OPTION TAGS ACCURATELY */
-select option {
-  background-color: #f7f9f3 !important;
-  color: #222222 !important;
-  padding: 8px !important;
-}
-
-/* Native select hover / active overrides */
-select:focus {
-  background-color: #ffffff !important;
-  color: #222222 !important;
-  border-color: #222222 !important;
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-900);
 }
 
 /* Scrollbar customization */
@@ -221,12 +114,19 @@ select:focus {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #dbdbdb;
+  background: var(--color-slate-400);
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b5b5b5;
+  background: var(--color-slate-600);
+}
+
+/* Global inputs consistency */
+input, select, textarea {
+  background-color: var(--color-white);
+  color: var(--color-slate-900);
+  border-color: var(--color-slate-200);
 }
 
 /* Printable invoice rules */
@@ -252,3 +152,4 @@ select:focus {
     display: none !important;
   }
 }
+

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from "recharts";
 import {
   TrendingUp,
   TrendingDown,
@@ -117,6 +118,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
       }
     } catch (err) {
       console.error("فشل تحميل أصناف الفاتورة تفصيلياً", err);
+      // Optional: show a silent toast or error locally, no need to alert to keep UX smooth
     } finally {
       setLoadingItems(false);
     }
@@ -235,9 +237,9 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
   if (error || !stats) {
     return (
       <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-4 animate-fade-in" id="dashboard-error">
-        <AlertTriangle size={48} className="text-amber-500" />
+        <AlertTriangle size={48} className="text-yellow-500" />
         <h3 className="text-lg font-bold text-gray-800">تنبيه اتصال بقاعدة البيانات</h3>
-        <p className="text-gray-400 text-sm max-w-md">{error || "تأكد من تشغيل الخادم وتثبيت الحزم بالكامل"}</p>
+        <p className="text-[#222] text-sm max-w-md font-bold">{error || "تأكد من تشغيل الخادم وتثبيت الحزم بالكامل"}</p>
         <button
           onClick={fetchStats}
           className="bg-slate-950 hover:bg-black text-white font-bold py-2.5 px-6 rounded-xl text-sm transition-all"
@@ -266,25 +268,24 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
   });
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-8 select-none font-sans" id="dashboard-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-6 md:space-y-8 select-none font-sans scrollbar-none" id="dashboard-view" style={{ direction: "rtl" }}>
       
       {/* Top Banner Greeting */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm" id="dashboard-heading">
-        <div className="text-right">
-          <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
-            <span className="w-2.5 h-6 bg-slate-950 rounded-full inline-block"></span>
-            <span>بوابة الشاشة الرئيسية والرقابة المحاسبية</span>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pb-2" id="dashboard-heading">
+        <div className="text-right space-y-1">
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+            لوحة المراقبة المحاسبية
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 font-medium">
             مؤشرات مبيعات ومرتجعات السوبرماركت الفورية والتحكم بصلاحيات تعديل وحذف الفواتير
           </p>
         </div>
         <button
           onClick={fetchStats}
           id="btn-refresh-dashboard"
-          className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-800 transition-all cursor-pointer self-end sm:self-auto shadow-xs"
+          className="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 transition-all cursor-pointer shadow-sm"
         >
-          <RefreshCw size={14} className="text-slate-600" />
+          <RefreshCw size={14} className="text-slate-500" />
           <span>تحديث الشاشة</span>
         </button>
       </div>
@@ -302,117 +303,117 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
         <div className="space-y-8" id="financial-statistics-section">
           
           {/* Main KPI Stats Cards Grid (Classic + 3 New Daily Dashboard Metrics) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4" id="dashboard-kpis">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="dashboard-kpis">
             
             {/* Sales Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1" id="kpi-sales">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-slate-950 bg-slate-100 px-2 py-0.5 rounded-full">
-                  المبيعات الكلية
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-slate-950 flex items-center justify-center text-white">
-                  <TrendingUp size={14} />
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-sales">
+              <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
+                  <TrendingUp size={18} strokeWidth={1.5} />
                 </div>
+                <span className="text-xs font-semibold text-slate-500">
+                  المبيعات
+                </span>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-slate-950">{(stats.sales?.total || 0).toFixed(2)}</h3>
-                <span className="text-[9px] text-slate-400 font-bold">ج.م ({stats.sales?.count || 0} فاتورة)</span>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.sales?.total || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
+                <span className="text-xs text-slate-400 font-medium">({stats.sales?.count || 0} فاتورة)</span>
               </div>
             </div>
 
             {/* Purchases Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1" id="kpi-purchases">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                  المشتريات الكلية
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-slate-700 flex items-center justify-center text-white">
-                  <TrendingDown size={14} />
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-purchases">
+              <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
+                  <TrendingDown size={18} strokeWidth={1.5} />
                 </div>
+                <span className="text-xs font-semibold text-slate-500">
+                  المشتريات
+                </span>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-slate-800">{(stats.purchases?.total || 0).toFixed(2)}</h3>
-                <span className="text-[9px] text-slate-400 font-bold">ج.م ({stats.purchases?.count || 0} فاتورة)</span>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.purchases?.total || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
+                <span className="text-xs text-slate-400 font-medium">({stats.purchases?.count || 0} فاتورة)</span>
               </div>
             </div>
 
             {/* Profit Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1" id="kpi-profits">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-slate-950 bg-slate-100 px-2 py-0.5 rounded-full">
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-profits">
+              <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-slate-900 flex items-center justify-center text-white border border-slate-800 shadow-md shadow-slate-900/20">
+                  <DollarSign size={18} strokeWidth={1.5} />
+                </div>
+                <span className="text-xs font-semibold text-slate-500">
                   صافي الأرباح
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-black flex items-center justify-center text-white">
-                  <DollarSign size={14} />
-                </div>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-slate-950">{(stats.profit || 0).toFixed(2)}</h3>
-                <span className="text-[9px] text-slate-400 font-bold">المكسب التراكمي الفعلي</span>
+                <h3 className="text-2xl font-bold text-[#739e73] tracking-tight">{(stats.profit || 0).toFixed(2)} <span className="text-sm font-medium text-[#739e73]/70">ج.م</span></h3>
+                <span className="text-xs text-slate-400 font-medium">المكسب التراكمي الفعلي</span>
               </div>
             </div>
 
             {/* NEW STATS CARD 1: Cash in Drawer (رصيد درج الكاشير) */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-emerald-50/25 to-transparent" id="kpi-drawer-cash">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-slate-950 bg-slate-100 px-2 py-0.5 rounded-full">
-                  نقدية درج الكاشير
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold">
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-green-50/20 to-transparent" id="kpi-drawer-cash">
+              <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60 font-bold text-sm">
                   د.ك
                 </div>
+                <span className="text-xs font-semibold text-slate-500">
+                  نقدية الدرج
+                </span>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-slate-950">{(stats.drawerBalance || 0).toFixed(2)}</h3>
-                <p className="text-[9px] text-slate-400 font-bold">السيولة الحالية بنقود الدرج</p>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.drawerBalance || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
+                <p className="text-xs text-slate-400 font-medium">السيولة الحالية بنقود الدرج</p>
               </div>
             </div>
 
             {/* NEW STATS CARD 2: Today's sales count (عدد مبيعات اليوم) */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1" id="kpi-today-salesCount">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-slate-950 bg-slate-100 px-2 py-0.5 rounded-full">
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-today-salesCount">
+               <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
+                  <Receipt size={18} strokeWidth={1.5} />
+                </div>
+                <span className="text-xs font-semibold text-slate-500">
                   مبيعات اليوم
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-slate-950 flex items-center justify-center text-white">
-                  <Receipt size={14} />
-                </div>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-slate-950">{stats.todaySalesCount}</h3>
-                <p className="text-[9px] text-slate-400 font-semibold">فاتورة مبيعات مسجلة اليوم</p>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{stats.todaySalesCount}</h3>
+                <p className="text-xs text-slate-400 font-medium">فاتورة مبيعات مسجلة اليوم</p>
               </div>
             </div>
 
             {/* NEW STATS CARD 3: Today's returns count (عدد المرتجعات اليوم) */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-red-50/25 to-transparent" id="kpi-today-returnsCount">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-red-50/20 to-transparent" id="kpi-today-returnsCount">
+              <div className="flex justify-between items-center">
+                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500 border border-red-100/60">
+                  <RotateCcw size={18} strokeWidth={1.5} />
+                </div>
+                <span className="text-xs font-semibold text-red-500">
                   مرتجعات اليوم
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-slate-950 text-white flex items-center justify-center">
-                  <RotateCcw size={14} />
-                </div>
               </div>
               <div className="text-right">
-                <h3 className="text-lg font-black text-red-600">{stats.todayReturnsCount}</h3>
-                <p className="text-[9px] text-slate-400 font-semibold">عمليات إرجاع مسجلة اليوم</p>
+                <h3 className="text-2xl font-bold text-[#b07070] tracking-tight">{stats.todayReturnsCount}</h3>
+                <p className="text-xs text-slate-400 font-medium">عمليات إرجاع مسجلة اليوم</p>
               </div>
             </div>
 
             {/* Stock Alerts KPI Card */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:shadow-xs transition-all relative overflow-hidden cursor-pointer xl:col-span-1" id="kpi-lowstock" onClick={() => onNavigateToTab("items")}>
-              <div className="flex justify-between items-start mb-2">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${stats.lowStockCount > 0 ? "text-red-600 bg-red-50 animate-pulse" : "text-gray-600 bg-gray-50"}`}>
+            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden cursor-pointer xl:col-span-1" id="kpi-lowstock" onClick={() => onNavigateToTab("items")}>
+              <div className="flex justify-between items-center">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center border ${stats.lowStockCount > 0 ? "bg-[#b07070]/10 text-[#b07070] border-[#b07070]/40" : "bg-slate-50 text-slate-700 border-slate-100/60"}`}>
+                  <AlertTriangle size={18} strokeWidth={1.5} />
+                </div>
+                <span className={`text-xs font-semibold ${stats.lowStockCount > 0 ? "text-[#b07070]" : "text-slate-500"}`}>
                   نواقص المستودع
                 </span>
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${stats.lowStockCount > 0 ? "bg-red-50 text-red-500" : "bg-gray-50 text-gray-400"}`}>
-                  <AlertTriangle size={14} />
-                </div>
               </div>
               <div className="text-right">
-                <h3 className={`text-lg font-black ${stats.lowStockCount > 0 ? "text-red-600" : "text-gray-800"}`}>{stats.lowStockCount}</h3>
-                <span className="text-[9px] text-slate-400 font-bold">صنف يحتاج لشراء فوري</span>
+                <h3 className={`text-2xl font-bold tracking-tight ${stats.lowStockCount > 0 ? "text-[#b07070]" : "text-slate-900"}`}>{stats.lowStockCount}</h3>
+                <span className="text-xs text-slate-400 font-medium">صنف يحتاج لشراء فوري</span>
               </div>
             </div>
             
@@ -420,100 +421,107 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
           {/* SVG Chart and Top Products Block */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="dashboard-analytics-section">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm lg:col-span-2" id="analytics-chart-container">
+            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] lg:col-span-2" id="analytics-chart-container">
               <div className="flex justify-between items-center mb-6">
                 <div className="text-right">
-                  <h3 className="text-sm font-bold text-slate-950">مؤشر التدفق المالي الأسبوعي</h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">مقارنة حركة مبيعات السوبرماركت اليومية ومشترياته المخزنية لآخر 7 أيام</p>
+                  <h3 className="text-base font-semibold text-slate-900 tracking-tight">مؤشر التدفق المالي الأسبوعي</h3>
+                  <p className="text-xs text-slate-400 font-medium mt-1">مقارنة حركة مبيعات السوبرماركت اليومية ومشترياته المخزنية لآخر 7 أيام</p>
                 </div>
-                <div className="flex gap-4 text-xs font-semibold">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-slate-950"></div>
-                    <span className="text-slate-600">المبيعات</span>
+                <div className="flex gap-4 text-xs font-medium">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-slate-900"></div>
+                    <span className="text-slate-500">المبيعات</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-slate-400"></div>
-                    <span className="text-slate-600">المشتريات</span>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-slate-300"></div>
+                    <span className="text-slate-500">المشتريات</span>
                   </div>
                 </div>
               </div>
 
-              {/* SVG Chart Graphic */}
-              <div className="relative w-full h-64" id="custom-svg-chart">
-                {/* Chart Guide Lines */}
-                <div className="absolute inset-0 flex flex-col justify-between text-[10px] text-gray-450 select-none pb-6 h-full pointer-events-none">
-                  <div className="border-b border-gray-100/50 pb-0.5" style={{ direction: "ltr" }}>{Math.max(...stats.graphData.map((d) => Math.max(d.sales, d.purchases, 100))).toFixed(0)}</div>
-                  <div className="border-b border-gray-100/50 pb-0.5" style={{ direction: "ltr" }}>{(Math.max(...stats.graphData.map((d) => Math.max(d.sales, d.purchases, 100))) * 0.5).toFixed(0)}</div>
-                  <div className="border-b border-gray-100/50 pb-0.5" style={{ direction: "ltr" }}>0</div>
-                </div>
-
-                <div className="w-full h-full pt-4 pb-8 px-8 flex justify-between items-end gap-2 sm:gap-4">
-                  {stats.graphData.map((d, index) => {
-                    const maxVal = Math.max(...stats.graphData.map((item) => Math.max(item.sales, item.purchases, 100)));
-                    const salesHeight = maxVal > 0 ? (d.sales / maxVal) * 100 : 0;
-                    const purchasesHeight = maxVal > 0 ? (d.purchases / maxVal) * 100 : 0;
-
-                    return (
-                      <div key={index} className="flex-1 flex flex-col items-center h-full justify-end relative group">
-                        {/* Tooltip on hover */}
-                        <div className="absolute bottom-full mb-2 bg-slate-950 text-white rounded-lg p-2 shadow-lg text-[10px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none w-28 text-center space-y-0.5">
-                          <p className="font-bold border-b border-slate-700 pb-1 mb-1">{d.date}</p>
-                          <p className="text-slate-100">بيع: {d.sales.toFixed(1)} ج.م</p>
-                          <p className="text-slate-300 font-light">شراء: {d.purchases.toFixed(1)} ج.m</p>
-                        </div>
-
-                        {/* Bars stacked next to each other */}
-                        <div className="flex items-end gap-1.5 w-full justify-center max-w-[48px]">
-                          {/* Sales bar */}
-                          <div
-                            className="w-3 rounded-t-md bg-gradient-to-t from-slate-950 to-slate-800 transition-all duration-500"
-                            style={{ height: `${Math.max(salesHeight, 2)}%` }}
-                          ></div>
-                          {/* Purchases bar */}
-                          <div
-                            className="w-3 rounded-t-md bg-gradient-to-t from-slate-400 to-slate-200 transition-all duration-500"
-                            style={{ height: `${Math.max(purchasesHeight, 2)}%` }}
-                          ></div>
-                        </div>
-
-                        {/* X-axis Label */}
-                        <span className="absolute top-full mt-2 text-[10px] font-bold text-gray-500">{d.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+              {/* Recharts Chart Graphic */}
+              <div className="relative w-full h-64" id="custom-recharts-chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={stats.graphData}
+                    margin={{
+                      top: 10,
+                      right: 10,
+                      left: -20,
+                      bottom: 0,
+                    }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis 
+                      dataKey="label" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} 
+                      dy={10} 
+                    />
+                    <YAxis 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: '#64748b', fontSize: 10 }} 
+                    />
+                    <RechartsTooltip 
+                      cursor={{fill: '#f1f5f9'}}
+                      content={({ active, payload, label }) => {
+                        if (active && payload && payload.length) {
+                          // payload[0] might be sales or purchases depending on order
+                          const salesP = payload.find(p => p.dataKey === 'sales');
+                          const purchasesP = payload.find(p => p.dataKey === 'purchases');
+                          
+                          // Look up the full date from the original data if available
+                          const dataPoint = stats.graphData.find(d => d.label === label);
+                          
+                          return (
+                            <div className="bg-slate-950 text-white rounded-lg p-3 shadow-xl text-xs space-y-1.5 border border-slate-800 text-right" style={{direction: "rtl"}}>
+                              <p className="font-bold border-b border-slate-700 pb-1.5 mb-1.5">{dataPoint?.date || label}</p>
+                              {salesP && <div className="text-slate-100 flex items-center justify-between gap-4"><span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-400"></span>المبيعات:</span> <span className="font-mono">{Number(salesP.value).toFixed(2)} ج.م</span></div>}
+                              {purchasesP && <div className="text-slate-300 flex items-center justify-between gap-4"><span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-400"></span>المشتريات:</span> <span className="font-mono">{Number(purchasesP.value).toFixed(2)} ج.م</span></div>}
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Bar dataKey="sales" name="المبيعات" fill="#0f172a" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                    <Bar dataKey="purchases" name="المشتريات" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
 
             {/* Top Products */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between animate-fade-in" id="top-selling-products">
+            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] flex flex-col justify-between animate-fade-in" id="top-selling-products">
               <div>
-                <div className="flex justify-between items-center mb-5">
-                  <h3 className="text-sm font-extrabold text-slate-950 flex items-center gap-2">
-                    <ShoppingBag size={16} className="text-slate-950" />
-                    <span>الأصناف الأكثر طلباً ومبيعاً</span>
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                    <ShoppingBag size={18} className="text-slate-900" strokeWidth={1.5} />
+                    <span>الأكثر مبيعاً</span>
                   </h3>
                 </div>
 
                 {stats.topSelling && stats.topSelling.length > 0 ? (
-                  <div className="space-y-2.5" id="top-selling-list">
+                  <div className="space-y-3" id="top-selling-list">
                     {stats.topSelling.map((p, idx) => (
-                      <div key={idx} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                        <div className="text-right">
-                          <p className="text-xs font-bold text-gray-700 truncate max-w-[140px]">{p.name}</p>
-                          <span className="text-[9px] text-gray-400 font-mono">{p.barcode}</span>
+                      <div key={idx} className="flex justify-between items-center group">
+                        <div className="text-right min-w-0 pr-2">
+                          <p className="text-sm font-semibold text-slate-800 truncate">{p.name}</p>
+                          <span className="text-[10px] text-slate-400 font-mono block mt-0.5">{p.barcode}</span>
                         </div>
-                        <div className="text-left font-semibold">
-                          <p className="text-[10px] text-slate-500">{p.total_qty} {p.unit}</p>
-                          <p className="text-xs text-slate-950 font-extrabold">{p.total_sales.toFixed(1)} ج.م</p>
+                        <div className="text-left shrink-0 pl-2">
+                          <p className="text-sm text-slate-900 font-semibold">{p.total_sales.toFixed(1)} <span className="text-[10px] font-medium text-slate-400">ج.م</span></p>
+                          <p className="text-[10px] text-slate-400 font-medium">{p.total_qty} {p.unit}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="h-44 flex flex-col items-center justify-center text-center text-gray-400 gap-2">
-                    <ShoppingBag size={32} />
-                    <p className="text-xs">لا تتوفر مبيعات مؤكدة حتى الآن للتقييم.</p>
+                  <div className="h-44 flex flex-col items-center justify-center text-center text-slate-400 gap-3">
+                    <ShoppingBag size={32} strokeWidth={1} />
+                    <p className="text-xs font-medium">لا توفر مبيعات بعد</p>
                   </div>
                 )}
               </div>
@@ -522,10 +530,10 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
               <button
                 id="btn-nav-cashier"
                 onClick={() => onNavigateToTab("sales")}
-                className="w-full mt-4 bg-slate-950 hover:bg-black text-white font-extrabold py-3 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-slate-950/20"
+                className="w-full mt-6 bg-slate-900 hover:bg-slate-950 text-white font-medium py-3 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <ArrowUpLeft size={16} />
-                <span>فتح واجهة درج مبيعات الكاشير السريع (F2)</span>
+                <ArrowUpLeft size={16} strokeWidth={2} />
+                <span>شاشة الكاشير السريع (F2)</span>
               </button>
             </div>
           </div>
@@ -544,14 +552,14 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
       )}
 
       {/* 3-4: FULL WIDTH NEWLY CREATED INVOICES REGISTER (WITH EDIT, DELETE AND SECURE RETURNS) */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4" id="recent-invoices-dashboard">
+      <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] space-y-6" id="recent-invoices-dashboard">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div className="text-right">
-            <h3 className="text-sm font-extrabold text-slate-950 flex items-center gap-2">
-              <Receipt size={18} className="text-slate-950" />
-              <span>آخر الفواتير المقيدة والمردودات بالنظام</span>
+            <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Receipt size={18} className="text-slate-900" strokeWidth={1.5} />
+              <span>آخر الفواتير والمردودات</span>
             </h3>
-            <p className="text-[11px] text-gray-450 mt-0.5">
+            <p className="text-xs text-slate-500 mt-1 font-medium">
               عرض العمليات المنشأة حديثاً. مبيعات كاشير غير محدودة، ومشتريات مخزنية مقيدة حسب صلاحية مستخدمك.
             </p>
           </div>
@@ -559,66 +567,66 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
             <button
               id="btn-all-reports-bottom"
               onClick={() => onNavigateToTab("reports")}
-              className="text-xs font-bold text-slate-950 hover:underline border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-all text-right"
+              className="text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 px-4 py-2 rounded-xl hover:bg-slate-50 transition-all text-right"
             >
-              عرض الأرشيف والشامل للتقارير &larr;
+              الأرشيف والتقارير الشاملة &larr;
             </button>
           )}
         </div>
 
-        <div className="overflow-x-auto" id="recent-invoices-table">
-          <table className="w-full text-right text-xs">
+        <div className="overflow-x-auto scrollbar-none" id="recent-invoices-table">
+          <table className="w-full text-right text-sm min-w-[900px]">
             <thead>
-              <tr className="border-b border-slate-100 text-gray-400">
-                <th className="py-2.5 font-bold">رقم الفاتورة</th>
-                <th className="py-2.5 font-bold">المنشئ</th>
-                <th className="py-2.5 font-bold">النوع</th>
-                <th className="py-2.5 font-bold">الجهة (عميل/مورد)</th>
-                <th className="py-2.5 font-bold">المصدر المالي</th>
-                <th className="py-2.5 font-bold text-left">قيمة الفاتورة</th>
-                <th className="py-2.5 font-bold text-center">حالة الفاتورة</th>
-                <th className="py-2.5 font-bold text-center">إجراءات التحكم والمراقبة</th>
+              <tr className="border-b border-slate-200 text-slate-500 text-xs font-medium tracking-wide">
+                <th className="pb-3 pt-1 px-4 font-medium">رقم الفاتورة</th>
+                <th className="pb-3 pt-1 px-4 font-medium">المنشئ</th>
+                <th className="pb-3 pt-1 px-4 font-medium">النوع</th>
+                <th className="pb-3 pt-1 px-4 font-medium">الجهة</th>
+                <th className="pb-3 pt-1 px-4 font-medium">المصدر המالي</th>
+                <th className="pb-3 pt-1 px-4 font-medium text-left">قيمة الفاتورة</th>
+                <th className="pb-3 pt-1 px-4 font-medium text-center">الحالة</th>
+                <th className="pb-3 pt-1 px-4 font-medium text-center">الإجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredInvoices.length > 0 ? (
                 filteredInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/70 transition-all">
-                    <td className="py-3 font-bold font-mono text-slate-950">{inv.invoice_number}</td>
-                    <td className="py-3 text-[11px] text-slate-500 font-semibold">{inv.created_by || "الكاشير"}</td>
-                    <td className="py-3">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${inv.type === "sales" ? "bg-slate-100 text-slate-950" : "bg-slate-200 text-slate-800"}`}>
+                  <tr key={inv.id} className="hover:bg-slate-50/50 transition-all group">
+                    <td className="py-4 px-4 font-medium font-mono text-slate-900 text-xs">{inv.invoice_number}</td>
+                    <td className="py-4 px-4 text-xs text-slate-600 font-medium">{inv.created_by || "الكاشير"}</td>
+                    <td className="py-4 px-4">
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-semibold ${inv.type === "sales" ? "bg-slate-100 text-slate-700" : "bg-slate-100 text-slate-600"}`}>
                         {inv.type === "sales" ? "مبيعات" : "مشتريات"}
                       </span>
                     </td>
-                    <td className="py-3 font-semibold truncate max-w-[140px]">{inv.customer_supplier_name}</td>
-                    <td className="py-3 text-slate-500">
-                      {inv.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}
+                    <td className="py-4 px-4 font-semibold text-slate-900 text-xs truncate max-w-[140px]">{inv.customer_supplier_name}</td>
+                    <td className="py-4 px-4 text-slate-600 text-xs font-medium">
+                      {inv.payment_source === "cash_register" ? "الدرج" : "الخزنة"}
                     </td>
-                    <td className="py-3 text-left font-black text-slate-900">{inv.total.toFixed(2)} ج.م</td>
-                    <td className="py-3 text-center">
+                    <td className="py-4 px-4 text-left font-semibold text-slate-900">{inv.total.toFixed(2)} <span className="text-[10px] text-slate-400">ج.م</span></td>
+                    <td className="py-4 px-4 text-center">
                       {inv.status === "returned" ? (
-                        <span className="inline-flex items-center gap-1 bg-red-100 text-red-700 text-[10px] font-extrabold px-2.5 py-1 rounded-full animate-pulse-slow">
-                          <RotateCcw size={10} />
+                        <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-600 border border-red-100/60 text-[10px] font-semibold px-2 py-0.5 rounded-md animate-pulse">
+                          <RotateCcw size={12} strokeWidth={1.5} />
                           <span>مرتجعة بالكامل</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full">
-                          <span>نشطة وسليمة</span>
+                        <span className="inline-flex items-center text-slate-500 text-[10px] font-medium border border-slate-200 px-2.5 py-0.5 rounded-md">
+                          نشطة
                         </span>
                       )}
                     </td>
-                    <td className="py-3 text-center">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="py-4 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5 transition-opacity">
                         
                         {/* 1. VIEW DETAILED ITEMS (Eye) */}
                         <button
                           id={`btn-view-inv-${inv.id}`}
                           onClick={() => handleViewInvoice(inv)}
-                          className="p-1.5 rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
                           title="عرض الأصناف التفصيلية والمنتجات للفاتورة"
                         >
-                          <Eye size={13} />
+                          <Eye size={14} strokeWidth={1.5} />
                         </button>
 
                         {/* 2. EDIT BUTTON (Saves Meta) - controlled by permission edit_invoice */}
@@ -632,18 +640,18 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                               setEditPaid(inv.paid);
                               setEditRemaining(inv.remaining);
                             }}
-                            className="p-1.5 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
                             title="تعديل تفاصيل الفاتورة وقيمة الدفع"
                           >
-                            <Edit size={13} />
+                            <Edit size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
                           <button
                             disabled
-                            className="p-1.5 rounded-lg text-gray-300 bg-gray-50 cursor-not-allowed"
+                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
                             title="تحتاج لصلاحية تعديل الفواتير"
                           >
-                            <Lock size={11} />
+                            <Lock size={12} strokeWidth={1.5} />
                           </button>
                         )}
 
@@ -653,18 +661,22 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                             id={`btn-return-inv-${inv.id}`}
                             onClick={() => setReturnInvoice(inv)}
                             disabled={inv.status === "returned"}
-                            className={`p-1.5 rounded-lg transition-all cursor-pointer ${inv.status === "returned" ? "text-gray-300 bg-gray-100 cursor-not-allowed" : "text-amber-800 bg-amber-50 hover:bg-amber-100"}`}
+                            className={`p-1.5 rounded-lg border transition-all cursor-pointer shadow-sm ${
+                              inv.status === "returned" 
+                                ? "text-slate-300 bg-slate-50 border-slate-100 cursor-not-allowed" 
+                                : "text-slate-500 hover:text-slate-900 bg-white border-slate-200"
+                            }`}
                             title="إجراء مرتجع مالي بضاعة واستعادة قيم الخزائن"
                           >
-                            <RotateCcw size={13} />
+                            <RotateCcw size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
                           <button
                             disabled
-                            className="p-1.5 rounded-lg text-gray-300 bg-gray-50 cursor-not-allowed"
+                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
                             title="تحتاج لصلاحية مرتجع الفواتير"
                           >
-                            <Lock size={11} />
+                            <Lock size={12} strokeWidth={1.5} />
                           </button>
                         )}
 
@@ -676,18 +688,18 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                               setDeleteId(inv.id || null);
                               setDeleteInvoiceNumber(inv.invoice_number);
                             }}
-                            className="p-1.5 rounded-lg text-red-650 bg-red-50 hover:bg-red-100 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg text-red-500 hover:text-red-600 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
                             title="إلغاء وحذف الفاتورة نهائياً مع استعادة المخزن تزامناً"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
                           <button
                             disabled
-                            className="p-1.5 rounded-lg text-gray-300 bg-gray-50 cursor-not-allowed"
+                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
                             title="تحتاج لصلاحية حذف الفواتير"
                           >
-                            <Lock size={11} />
+                            <Lock size={12} strokeWidth={1.5} />
                           </button>
                         )}
 
@@ -697,7 +709,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-400 font-semibold">
+                  <td colSpan={8} className="py-12 text-center text-slate-700 font-bold">
                     لا يوجد فواتير منشأة تطابق صلاحيات عرضك حالياً.
                   </td>
                 </tr>
@@ -709,66 +721,66 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       {/* VIEW RECEIPT ITEMS MODAL */}
       {viewInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 animate-fade-in" id="modal-invoice-receipt">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 border border-slate-250 shadow-2xl relative space-y-5">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-invoice-receipt">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 shadow-xl relative space-y-5 max-h-[90vh] flex flex-col">
             
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
               <div className="text-right">
                 <h4 className="text-sm font-black text-slate-900">سند الفاتورة رقم: {viewInvoice.invoice_number}</h4>
-                <p className="text-[10px] text-slate-400">تاريخ المعاملة: {viewInvoice.date}</p>
+                <p className="text-[10px] text-slate-700 font-bold">تاريخ المعاملة: {viewInvoice.date}</p>
               </div>
               <button
                 onClick={() => setViewInvoice(null)}
-                className="p-1.5 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 cursor-pointer"
+                className="p-1.5 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-750 cursor-pointer font-bold"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="text-xs space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-100 text-right">
+            <div className="text-xs space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-right font-medium">
               <div className="grid grid-cols-2 gap-2">
-                <div><span className="text-gray-400">منشئ السند:</span> <span className="font-extrabold text-slate-800">{viewInvoice.created_by || "الكاشير"}</span></div>
-                <div><span className="text-gray-400">طريقة الدفع:</span> <span>{viewInvoice.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}</span></div>
+                <div><span className="text-slate-750 font-bold">منشئ السند:</span> <span className="font-extrabold text-slate-900">{viewInvoice.created_by || "الكاشير"}</span></div>
+                <div><span className="text-slate-750 font-bold">طريقة الدفع:</span> <span className="text-slate-900 font-extrabold">{viewInvoice.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}</span></div>
               </div>
-              <div className="grid grid-cols-2 gap-2 pb-1 border-t border-slate-200/50 pt-1.5">
-                <div><span className="text-gray-400">النوع:</span> <span className="font-bold">{viewInvoice.type === "sales" ? "مبيعات" : "مشتريات"}</span></div>
-                <div><span className="text-gray-400">الطرف الثالث:</span> <span className="font-bold">{viewInvoice.customer_supplier_name}</span></div>
+              <div className="grid grid-cols-2 gap-2 pb-1 border-t border-slate-250 pt-1.5">
+                <div><span className="text-slate-750 font-bold">النوع:</span> <span className="font-bold text-slate-900">{viewInvoice.type === "sales" ? "مبيعات" : "مشتريات"}</span></div>
+                <div><span className="text-slate-750 font-bold">الطرف الثالث:</span> <span className="font-bold text-slate-900">{viewInvoice.customer_supplier_name}</span></div>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold text-slate-500 text-right">أصناف الفاتورة:</p>
+            <div className="space-y-2 flex-1 min-h-0 flex flex-col">
+              <p className="text-[10px] font-black text-slate-805 text-right shrink-0">أصناف الفاتورة:</p>
               
               {loadingItems ? (
-                <div className="py-8 text-center text-slate-500 text-xs font-semibold">جاري تحميل أصناف الفاتورة بآلية آمنة...</div>
+                <div className="py-8 text-center text-slate-750 text-xs font-bold animate-pulse shrink-0">جاري تحميل أصناف الفاتورة بآلية أمنة...</div>
               ) : viewInvoiceItems.length > 0 ? (
-                <div className="max-h-48 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-50 text-right text-xs">
+                <div className="flex-1 overflow-y-auto min-h-[100px] border border-slate-200 rounded-xl divide-y divide-slate-100 text-right text-xs scrollbar-none">
                   {viewInvoiceItems.map((item, id) => (
                     <div key={id} className="p-2.5 flex justify-between items-center hover:bg-slate-50">
                       <div>
-                        <p className="font-bold text-slate-900">{item.name}</p>
-                        <p className="text-[10px] text-gray-400 font-mono">{item.barcode}</p>
+                        <p className="font-bold text-slate-950">{item.name}</p>
+                        <p className="text-[10px] text-slate-755 font-mono font-bold">{item.barcode}</p>
                       </div>
-                      <div className="text-left font-semibold">
+                      <div className="text-left font-semibold text-slate-900">
                         <p>{item.quantity} {item.unit} &times; {item.price.toFixed(2)} ج.م</p>
-                        <p className="text-slate-900 font-extrabold">{item.total.toFixed(2)} ج.م</p>
+                        <p className="text-slate-950 font-black">{item.total.toFixed(2)} ج.م</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-center py-6 text-gray-400 text-xs">لا توجد أصناف مسجلة في هذه الفاتورة.</p>
+                <p className="text-center py-6 text-slate-700 font-black text-xs">لا توجد أصناف مسجلة في هذه الفاتورة.</p>
               )}
             </div>
 
-            <div className="border-t border-slate-150 pt-4 text-xs space-y-2 text-right">
+            <div className="border-t border-slate-100 pt-4 text-xs space-y-2 text-right shrink-0">
               <div className="flex justify-between font-semibold">
-                <span className="text-gray-400">المجموع الفرعي:</span>
-                <span>{viewInvoice.subtotal?.toFixed(2) || viewInvoice.total.toFixed(2)} ج.م</span>
+                <span className="text-slate-800 font-bold">المجموع الفرعي:</span>
+                <span className="text-slate-900 font-bold">{viewInvoice.subtotal?.toFixed(2) || viewInvoice.total.toFixed(2)} ج.م</span>
               </div>
-              <div className="flex justify-between text-gray-400 text-[11px]">
+              <div className="flex justify-between text-slate-800 font-bold text-[11px]">
                 <span>الخصومات والضرائب:</span>
-                <span>خصم: {viewInvoice.discount?.toFixed(2) || 0} ج.م / ضريبة: {viewInvoice.tax?.toFixed(2) || 0} ج.م</span>
+                <span className="text-slate-905">خصم: {viewInvoice.discount?.toFixed(2) || 0} ج.م / ضريبة: {viewInvoice.tax?.toFixed(2) || 0} ج.م</span>
               </div>
               <div className="flex justify-between font-extrabold text-sm border-t border-slate-100 pt-2 text-slate-950">
                 <span>المبلغ الإجمالي المطلق:</span>
@@ -776,7 +788,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>المدفوع كاش: {viewInvoice.paid?.toFixed(2)} ج.م</span>
-                <span className={viewInvoice.remaining > 0 ? "text-red-650 font-bold" : "text-emerald-700 font-bold"}>
+                <span className={viewInvoice.remaining > 0 ? "text-red-650 font-bold" : "text-green-700 font-bold"}>
                   المتبقي: {viewInvoice.remaining?.toFixed(2)} ج.م
                 </span>
               </div>
@@ -784,7 +796,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
             <button
               onClick={() => setViewInvoice(null)}
-              className="w-full bg-slate-950 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer text-center"
+              className="w-full bg-slate-900 hover:bg-slate-950 text-white font-medium py-2.5 rounded-xl text-sm transition-all cursor-pointer text-center shrink-0"
             >
               إغلاق نافذة السند
             </button>
@@ -794,8 +806,8 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       {/* EDIT INVOICE MODAL */}
       {editInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 animate-fade-in" id="modal-edit-invoice">
-          <form onSubmit={handleSaveEditInvoice} className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl relative space-y-4">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-edit-invoice">
+          <form onSubmit={handleSaveEditInvoice} className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200 shadow-xl relative space-y-4 max-h-[90vh] overflow-y-auto scrollbar-none">
             
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h4 className="text-sm font-black text-slate-950 flex items-center gap-1.5">
@@ -814,22 +826,22 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
             <div className="space-y-3 text-right text-xs">
               
               <div>
-                <label className="block text-slate-500 font-bold mb-1">اسم العميل / الجهة الموردة:</label>
+                <label className="block text-slate-800 font-extrabold mb-1">اسم العميل / الجهة الموردة:</label>
                 <input
                   type="text"
                   required
                   value={editCustomerName}
                   onChange={(e) => setEditCustomerName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-500 font-bold mb-1">المصدر والوعاء المالي للفاتورة:</label>
+                <label className="block text-slate-800 font-extrabold mb-1">المصدر والوعاء المالي للفاتورة:</label>
                 <select
                   value={editPaymentSource}
                   onChange={(e: any) => setEditPaymentSource(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
                 >
                   <option value="cash_register">درج الكاشير الحالي</option>
                   <option value="main_safe">الخزينة الاستراتيجية الكبرى</option>
@@ -837,13 +849,13 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
               </div>
 
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex justify-between items-center mb-1">
-                <span className="font-bold text-slate-600">المبلغ الإجمالي الأصلي للفاتورة:</span>
+                <span className="font-bold text-slate-800">المبلغ الإجمالي الأصلي للفاتورة:</span>
                 <span className="font-black text-slate-950">{editInvoice.total.toFixed(2)} ج.م</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-500 font-bold mb-1">المبلغ المدفوع (ج.م):</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">المبلغ المدفوع (ج.م):</label>
                   <input
                     type="number"
                     step="0.01"
@@ -854,16 +866,16 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                       setEditPaid(val);
                       setEditRemaining(Math.max(0, editInvoice.total - val));
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-500 font-bold mb-1">المبلغ المتبقي (تلقائي):</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">المبلغ المتبقي (تلقائي):</label>
                   <input
                     type="number"
                     disabled
                     value={editRemaining.toFixed(2)}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold text-xs text-gray-500 focus:outline-none"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold text-xs text-slate-900 focus:outline-none font-bold"
                   />
                 </div>
               </div>
@@ -895,8 +907,8 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       {/* SECURITY DELETE CONFIRM MODAL */}
       {deleteId && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 animate-fade-in" id="modal-delete-confirm">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 border border-slate-250 shadow-2xl space-y-4 text-center">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-delete-confirm">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 shadow-xl space-y-4 text-center max-h-[90vh] overflow-y-auto scrollbar-none">
             
             <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
               <Trash2 size={22} />
@@ -904,7 +916,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
             <div className="space-y-1">
               <h4 className="text-sm font-black text-slate-950">هل تريد إلغاء وحذف الفاتورة رقم {deleteInvoiceNumber}؟</h4>
-              <p className="text-[11px] text-slate-500 max-w-md mx-auto leading-relaxed">
+              <p className="text-[11px] text-slate-800 max-w-md mx-auto leading-relaxed font-semibold">
                 إن حذف هذه الفاتورة سيعمل على **تصفير مبيعاتها بشكل كامل في الخزنة المخصصة** واسترجاع/خصم كميات الأصناف المودعة بالفاتورة إلى مستويات مخزن المستودع كتعويض تلقائياً لمنع التلاعب المالي من الكاشير.
               </p>
             </div>
@@ -913,7 +925,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
               <button
                 onClick={handleDeleteInvoice}
                 id="btn-confirm-delete-action"
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer"
+                className="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer"
               >
                 تأكيد الحذف والأرصدة
               </button>
@@ -930,11 +942,11 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       {/* HIGH-SECURITY RETURN CONFIRM MODAL */}
       {returnInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 animate-fade-in" id="modal-return-confirm" style={{ direction: "rtl" }}>
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 border border-slate-250 shadow-2xl space-y-4 text-center">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-return-confirm" style={{ direction: "rtl" }}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 shadow-xl space-y-4 text-center max-h-[90vh] overflow-y-auto scrollbar-none">
             
-            <div className="w-12 h-12 bg-amber-50 text-amber-605 rounded-full flex items-center justify-center mx-auto shadow-sm">
-              <RotateCcw size={22} className="text-amber-700" />
+            <div className="w-12 h-12 bg-yellow-50 text-yellow-605 rounded-full flex items-center justify-center mx-auto shadow-sm">
+              <RotateCcw size={22} className="text-yellow-700" />
             </div>
 
             <div className="space-y-2">
@@ -965,12 +977,12 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
             {returnType === "partial" ? (
               <div className="space-y-3 text-right">
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[11px] text-slate-800 leading-relaxed font-semibold">
                   الرجاء تحديد كميات المواد التي يرغب العميل في إرجاعها للمخزن. سيقوم النظام بحساب التغيرات الضريبية ونسب الخصم وإعادتها فورياً لدرج الكاشير المالي.
                 </p>
 
                 {loadingReturnDetails ? (
-                  <div className="text-center py-6 text-xs text-slate-400 animate-pulse font-bold">
+                  <div className="text-center py-6 text-xs text-slate-700 animate-pulse font-bold">
                     جاري تحميل تفاصيل الفاتورة والأصناف المقيدة...
                   </div>
                 ) : (
@@ -982,7 +994,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                           <div key={item.id} className="flex justify-between items-center border-b border-white pb-2 last:border-0 last:pb-0">
                             <div>
                               <p className="text-xs font-black text-slate-800">{item.name}</p>
-                              <p className="text-[10px] text-slate-400">
+                              <p className="text-[10px] text-slate-700 font-bold">
                                 كمية الفاتورة: {item.quantity} {item.unit} | استرجع سابقاً: {item.returned_quantity || 0}
                               </p>
                             </div>
@@ -1030,25 +1042,25 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                         );
                       })
                     ) : (
-                      <p className="text-center py-2 text-[11px] text-slate-400 font-bold">لا يوجد أصناف في هذه الفاتورة.</p>
+                      <p className="text-center py-2 text-[11px] text-slate-700 font-bold">لا يوجد أصناف في هذه الفاتورة.</p>
                     )}
                   </div>
                 )}
               </div>
             ) : (
               <div className="space-y-1">
-                <p className="text-[11px] text-slate-500 max-w-md mx-auto leading-relaxed">
+                <p className="text-[11px] text-slate-800 max-w-md mx-auto leading-relaxed font-semibold animate-none">
                   سيتم **إلغاء مبيعات الفاتورة بالكامل في الخزنة كأثر رجعي بقيمة {returnInvoice.total.toFixed(2)} ج.م** من {returnInvoice.payment_source === "cash_register" ? "درج الكاشير الحالي" : "الخزنة الميدانية"}. وستتم إعادة كافة الأصناف المتبقية لمستويات المخزون بالدكان تلقائياً.
                 </p>
                 <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-xl text-xs space-y-1 text-right max-h-32 overflow-y-auto">
-                  <span className="font-bold text-[10px] text-slate-500">تفاصيل السند المسترجع بالكامل:</span>
-                  <p>&bull; القيمة الكلية: {returnInvoice.total} ج.م</p>
-                  <p>&bull; الموظف المسؤول: {returnInvoice.created_by}</p>
+                  <span className="font-bold text-[10px] text-slate-850">تفاصيل السند المسترجع بالكامل:</span>
+                  <p className="font-bold text-slate-700">&bull; القيمة الكلية: {returnInvoice.total} ج.م</p>
+                  <p className="font-bold text-slate-700">&bull; الموظف المسؤول: {returnInvoice.created_by}</p>
                 </div>
               </div>
             )}
 
-            <p className="text-[10px] text-amber-700 bg-amber-50 rounded-lg p-2 font-semibold text-right leading-relaxed animate-pulse">
+            <p className="text-[10px] text-yellow-700 bg-yellow-50 rounded-lg p-2 font-semibold text-right leading-relaxed animate-pulse">
               * مراقبة أمنية: إذا كان منفذ طلب المرتجع هو الكاشير، سيظهر للسوبرفايزر في السجل تنبيه فوري باللون الأحمر للرقابة والتدقيق لمنع التلاعب بالعمولات.
             </p>
 

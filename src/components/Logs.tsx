@@ -132,7 +132,7 @@ export default function Logs({ currentUser }: LogsProps = {}) {
     if (details.includes("->") || details.includes("إلى")) {
       return (
         <div className="flex flex-wrap gap-1.5 mt-2">
-          <span className="bg-amber-50 text-amber-800 text-[9px] font-black py-0.5 px-2 rounded-md border border-amber-200">
+          <span className="bg-yellow-50 text-yellow-800 text-[9px] font-black py-0.5 px-2 rounded-md border border-yellow-200">
             {details}
           </span>
         </div>
@@ -145,18 +145,18 @@ export default function Logs({ currentUser }: LogsProps = {}) {
   // Label color themes for actions
   const getActionTheme = (action: string) => {
     const act = action.toLowerCase();
-    if (act.includes("تعديل") || act.includes("تحديث")) return "bg-amber-50 text-amber-700 border-amber-100";
-    if (act.includes("حذف") || act.includes("إلغاء") || act.includes("إقصاء")) return "bg-rose-50 text-rose-700 border-rose-100";
-    if (act.includes("إضافة") || act.includes("قيد") || act.includes("قيد مصروف")) return "bg-teal-50 text-teal-700 border-teal-100";
-    if (act.includes("دخول") || act.includes("خروج")) return "bg-indigo-50 text-indigo-700 border-indigo-100";
+    if (act.includes("تعديل") || act.includes("تحديث")) return "bg-yellow-50 text-yellow-700 border-yellow-100";
+    if (act.includes("حذف") || act.includes("إلغاء") || act.includes("إقصاء")) return "bg-red-50 text-red-700 border-red-100";
+    if (act.includes("إضافة") || act.includes("قيد") || act.includes("قيد مصروف")) return "bg-slate-50 text-slate-700 border-slate-100";
+    if (act.includes("دخول") || act.includes("خروج")) return "bg-slate-50 text-slate-700 border-slate-100";
     return "bg-slate-50 text-slate-705 border-slate-100";
   };
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-6 font-sans select-none text-right" id="logs-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none text-right scrollbar-none" id="logs-view" style={{ direction: "rtl" }}>
       
       {/* Immutable security certified Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
         
         {/* Subtle decorative security lock icon */}
         <div className="absolute left-0 top-0 translate-x-3 -translate-y-3 opacity-[0.03] pointer-events-none">
@@ -168,13 +168,13 @@ export default function Logs({ currentUser }: LogsProps = {}) {
             <ClipboardList size={22} className="text-slate-950" />
             <span>سجل الرقابة العملياتية والحماية الحسابية</span>
           </h2>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-slate-900 font-extrabold">
             تتبع شامل ثنائي الاتجاه لكافة حركات النظام والتدوير المالي ثانية بثانية
           </p>
 
           {/* Immutable warning banner */}
           <div className="bg-slate-900 text-white inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-800 text-[10px] mt-2 font-extrabold">
-            <Lock size={13} className="text-teal-400" />
+            <Lock size={13} className="text-slate-400" />
             <span>تأمين النواة المالي: هذا السجل محمي بروتوكولياً ومقفل ضد أي مسح أو إفراغ حتى للأجهزة الإدارية العليا</span>
           </div>
         </div>
@@ -271,11 +271,11 @@ export default function Logs({ currentUser }: LogsProps = {}) {
 
       {/* Main timeline listing */}
       {loading ? (
-        <div className="p-16 text-center text-slate-400 bg-white rounded-3xl border border-gray-150 shadow-xs animate-pulse font-bold text-xs">
+        <div className="p-16 text-center text-[#222] bg-white rounded-3xl border border-gray-150 shadow-xs animate-pulse font-extrabold text-xs">
           جاري قراءة وتجميع تسلسلات الرقابة من قفل قواعد البيانات المغلق...
         </div>
       ) : paginatedLogs.length > 0 ? (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-4" id="logs-timeline-container">
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 md:p-6 space-y-4" id="logs-timeline-container">
           <div className="space-y-3.5" id="logs-interactive-list">
             {paginatedLogs.map((log) => {
               const dateObj = new Date(log.timestamp);
@@ -302,7 +302,7 @@ export default function Logs({ currentUser }: LogsProps = {}) {
                         <span className={`px-2.5 py-0.5 rounded-lg text-[9px] font-extrabold border ${getActionTheme(log.action)}`}>
                           {log.action}
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold flex items-center gap-1">
+                        <span className="text-[10px] text-slate-800 font-extrabold flex items-center gap-1">
                           <Clock size={11} />
                           <span>{dateStr} {timeStr}</span>
                         </span>
@@ -350,8 +350,8 @@ export default function Logs({ currentUser }: LogsProps = {}) {
           )}
         </div>
       ) : (
-        <div className="bg-white p-16 text-center text-gray-400 rounded-3xl border border-gray-150 shadow-sm" id="logs-empty-view">
-          <HardDrive size={38} className="mx-auto mb-2.5 text-gray-300" />
+        <div className="bg-white p-16 text-center text-[#222] rounded-3xl border border-gray-150 shadow-sm" id="logs-empty-view">
+          <HardDrive size={38} className="mx-auto mb-2.5 text-[#222]" />
           <p className="text-xs font-bold">لا تتوفر أي سجلات رقابية متوافقة مع المحددات الحالية.</p>
         </div>
       )}

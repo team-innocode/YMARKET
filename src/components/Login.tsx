@@ -89,7 +89,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             <Store size={32} />
           </div>
           <h2 className="text-2xl font-black text-slate-950 tracking-tight">نظام كاشير السوبرماركت</h2>
-          <p className="text-slate-500 text-sm mt-1">سجل دخولك لبدء إدارة المبيعات والمخازن</p>
+          <p className="text-slate-900 text-sm font-extrabold mt-1">سجل دخولك لبدء إدارة المبيعات والمخازن</p>
         </div>
 
         {/* Action Error Box */}
@@ -103,7 +103,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         {/* Input Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-xs font-bold text-slate-400 mb-1.5 text-right uppercase tracking-wider">اسم المستخدم</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5 text-right uppercase tracking-wider">اسم المستخدم</label>
             <div className="relative">
               <input
                 id="input-username"
@@ -112,16 +112,16 @@ export default function Login({ onLoginSuccess }: LoginProps) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="أدخل اسم المستخدم (مثال: admin)"
-                className="w-full bg-slate-50 border border-slate-250 rounded-xl px-4 py-3.5 pr-11 text-right text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-950/20 focus:border-slate-950 transition-all text-sm"
+                className="w-full bg-slate-50 border border-slate-250 rounded-xl px-4 py-3.5 pr-11 text-right text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-950/20 focus:border-slate-950 transition-all text-sm"
               />
-              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-700">
                 <UserIcon size={18} />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-400 mb-1.5 text-right uppercase tracking-wider">كلمة المرور</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5 text-right uppercase tracking-wider">كلمة المرور</label>
             <div className="relative">
               <input
                 id="input-password"
@@ -130,9 +130,9 @@ export default function Login({ onLoginSuccess }: LoginProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="أدخل كلمة المرور"
-                className="w-full bg-slate-50 border border-slate-250 rounded-xl px-4 py-3.5 pr-11 text-right text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-950/20 focus:border-slate-950 transition-all text-sm"
+                className="w-full bg-slate-50 border border-slate-250 rounded-xl px-4 py-3.5 pr-11 text-right text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-950/20 focus:border-slate-950 transition-all text-sm"
               />
-              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-700">
                 <Lock size={18} />
               </div>
             </div>
@@ -158,13 +158,13 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
         {/* Quick Fill Demo Accounts */}
         <div className="mt-8 pt-8 border-t border-slate-100" id="login-helper-accounts">
-          <p className="text-xs font-bold text-gray-400 text-center mb-4 uppercase tracking-wider">حسابات تجريبية سريعة</p>
+          <p className="text-xs font-bold text-slate-700 text-center mb-4 uppercase tracking-wider">حسابات تجريبية سريعة</p>
           <div className="grid grid-cols-3 gap-2">
             <button
               id="btn-fill-admin"
               type="button"
               onClick={() => fillCredentials("admin")}
-              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
+              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-800 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
             >
               المدير
             </button>
@@ -172,7 +172,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               id="btn-fill-cashier"
               type="button"
               onClick={() => fillCredentials("cashier")}
-              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
+              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-800 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
             >
               الكاشير
             </button>
@@ -180,7 +180,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               id="btn-fill-store"
               type="button"
               onClick={() => fillCredentials("storekeeper")}
-              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
+              className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-800 px-3 py-2.5 rounded-xl border border-slate-100/50 transition-all cursor-pointer text-center"
             >
               أمين المخزن
             </button>

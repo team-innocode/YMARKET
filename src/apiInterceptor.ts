@@ -61,7 +61,7 @@ function createMockResponse(data: any, status = 200): Response {
 }
 
 // Intercept window.fetch globally
-window.fetch = async function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+const customFetch = async function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const urlString = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   
   // Look only at requests going to "/api/"
@@ -281,3 +281,19 @@ window.fetch = async function (input: RequestInfo | URL, init?: RequestInit): Pr
   // Fallthrough to the original native fetch action
   return originalFetch(input, init);
 };
+
+// Intercept window.fetch securely using safe fallback property definitions
+try {
+  window.fetch = customFetch;
+} catch (e) {
+  try {
+    Object.defineProperty(window, "fetch", {
+      value: customFetch,
+      configurable: true,
+      writable: true,
+      enumerable: true,
+    });
+  } catch (err) {
+    console.error("[API Interceptor] Absolute failure to patch window.fetch:", err);
+  }
+}

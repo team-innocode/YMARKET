@@ -26,6 +26,7 @@ export interface Item {
   unit: string;
   low_stock_limit: number;
   is_unlimited?: number; // 0 for limited, 1 for unlimited/unknown stock
+  category?: string;
 }
 
 export type UnitType = "كرتونة" | "قطعة" | "دستة" | "علبة" | "كيلو" | "جرام" | "متر" | "وحدة";

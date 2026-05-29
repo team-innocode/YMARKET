@@ -246,9 +246,9 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
   };
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-6 font-sans select-none text-right" id="inventory-audit-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none text-right scrollbar-none" id="inventory-audit-view" style={{ direction: "rtl" }}>
       {/* Visual Title Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
         <div className="text-right space-y-1">
           <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
             <ClipboardCheck size={24} className="text-slate-900" />
@@ -260,7 +260,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
         </div>
 
         {/* Sub tabs switches */}
-        <div className="flex bg-slate-100 p-1 rounded-xl shrink-0" id="audit-subtabs-parent">
+        <div className="flex bg-slate-100 p-1 rounded-xl shrink-0 overflow-x-auto whitespace-nowrap scrollbar-none" id="audit-subtabs-parent">
           <button
             type="button"
             id="tab-new-audit"
@@ -269,7 +269,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
               setMessage("");
               setError("");
             }}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all shrink-0 ${
               activeSubTab === "new_audit"
                 ? "bg-slate-950 text-white shadow-md shadow-slate-950/10"
                 : "text-slate-500 hover:text-slate-950"
@@ -286,7 +286,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
               setError("");
               fetchAudits();
             }}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all shrink-0 ${
               activeSubTab === "history"
                 ? "bg-slate-950 text-white shadow-md shadow-slate-950/10"
                 : "text-slate-500 hover:text-slate-950"
@@ -299,8 +299,8 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
       </div>
 
       {message && (
-        <div className="bg-emerald-50 border-r-4 border-emerald-500 p-4 rounded-xl text-emerald-800 text-xs flex items-center gap-3 font-bold" id="audit-msg-success">
-          <CheckCircle size={16} className="text-emerald-700 shrink-0" />
+        <div className="bg-green-50 border-r-4 border-green-500 p-4 rounded-xl text-green-800 text-xs flex items-center gap-3 font-bold" id="audit-msg-success">
+          <CheckCircle size={16} className="text-green-700 shrink-0" />
           <p>{message}</p>
         </div>
       )}
@@ -318,33 +318,33 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
           {/* Quick Informational Stats */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-150 text-right space-y-1">
-              <span className="block text-[10px] text-gray-400 font-bold">إجمالي أصناف المخزن</span>
+              <span className="block text-[10px] text-[#222] font-bold">إجمالي أصناف المخزن</span>
               <p className="text-lg font-black text-slate-900">{totalItems}</p>
-              <span className="block text-[9px] text-gray-400">صنف فريد مسجل</span>
+              <span className="block text-[9px] text-[#222] font-semibold">صنف فريد مسجل</span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-150 text-right space-y-1">
-              <span className="block text-[10px] text-gray-400 font-bold">رأس مال المخزن بالشراء</span>
+              <span className="block text-[10px] text-[#222] font-bold">رأس مال المخزن بالشراء</span>
               <p className="text-lg font-black text-slate-800">{totalValueSystemCost.toLocaleString(undefined, {minimumFractionDigits: 2})} ج.م</p>
-              <span className="block text-[9px] text-slate-400">للكمية الدفترية الحالية</span>
+              <span className="block text-[9px] text-[#222] font-semibold">للكمية الدفترية الحالية</span>
             </div>
 
             <div className="bg-red-50 p-4 rounded-2xl border border-red-100 text-right space-y-1">
-              <span className="block text-[10px] text-red-500 font-bold flex items-center gap-1">
+              <span className="block text-[10px] text-[#b07070] font-bold flex items-center gap-1">
                 <TrendingDown size={12} />
                 <span>عجز لجرد اليوم</span>
               </span>
-              <p className="text-lg font-black text-red-750">{totalDeficit.toLocaleString(undefined, {minimumFractionDigits: 2})} ج.م</p>
-              <span className="block text-[9px] text-red-400">قيمة النقص بالشراء</span>
+              <p className="text-lg font-black text-[#b07070]">{totalDeficit.toLocaleString(undefined, {minimumFractionDigits: 2})} ج.م</p>
+              <span className="block text-[9px] text-[#b07070]/70">قيمة النقص بالشراء</span>
             </div>
 
-            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 text-right space-y-1">
-              <span className="block text-[10px] text-emerald-600 font-bold flex items-center gap-1">
+            <div className="bg-green-50 p-4 rounded-2xl border border-green-100 text-right space-y-1">
+              <span className="block text-[10px] text-[#739e73] font-bold flex items-center gap-1">
                 <TrendingUp size={12} />
                 <span>زيادة لجرد اليوم</span>
               </span>
-              <p className="text-lg font-black text-emerald-750">{totalSurplus.toLocaleString(undefined, {minimumFractionDigits: 2})} ج.m</p>
-              <span className="block text-[9px] text-emerald-400">قيمة الوفر والوفرة</span>
+              <p className="text-lg font-black text-[#739e73]">{totalSurplus.toLocaleString(undefined, {minimumFractionDigits: 2})} ج.م</p>
+              <span className="block text-[9px] text-[#739e73]/70">قيمة الوفر والوفرة</span>
             </div>
 
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-right space-y-1 col-span-2 md:col-span-1">
@@ -352,7 +352,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
               <p className="text-lg font-black text-slate-800">
                 {contestedItemsCount} <span className="text-xs text-gray-450 font-normal">منها</span> {discrepanciesCount}
               </p>
-              <span className="block text-[9px] text-slate-400">{discrepanciesCount} صنف بها فروقات</span>
+              <span className="block text-[9px] text-[#222] font-semibold">{discrepanciesCount} صنف بها فروقات</span>
             </div>
           </div>
 
@@ -369,7 +369,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
                 />
-                <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-[#222]">
                   <Search size={14} />
                 </div>
               </div>
@@ -418,16 +418,16 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
             <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
                 {loadingItems ? (
-                  <div className="p-16 text-center text-slate-400 animate-pulse font-extrabold text-xs">
+                  <div className="p-16 text-center text-[#222] animate-pulse font-extrabold text-xs">
                     جاري تحميل مخزون الدكان من قاعدة البيانات لتسوية دفتر الجرد...
                   </div>
                 ) : filteredActiveItems.length === 0 ? (
-                  <div className="p-16 text-center text-slate-400 font-bold text-xs space-y-1">
+                  <div className="p-16 text-center text-[#222] font-bold text-xs space-y-1">
                     <p>لا توجد أصناف تطابق فلاتر البحث أو التصفية الحالية.</p>
-                    <p className="text-[10px] text-gray-400 font-normal">الرجاء إدخال باركود صالح أو التأكد من إعدادات التصفية.</p>
+                    <p className="text-[10px] text-slate-800 font-bold mt-1">الرجاء إدخال باركود صالح أو التأكد من إعدادات التصفية.</p>
                   </div>
                 ) : (
-                  <table className="w-full text-right my-0">
+                  <table className="w-full min-w-[800px] text-right my-0 font-sans">
                     <thead>
                       <tr className="bg-slate-50 text-slate-600 text-[11px] font-black uppercase text-right border-b border-slate-150">
                         <th className="py-3 px-4">الصنف وبيانات الباركود</th>
@@ -450,8 +450,8 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                           <tr key={it.barcode} className="hover:bg-slate-50/55 transition-colors">
                             <td className="py-3 px-4">
                               <p className="font-extrabold text-slate-900 mb-0.5">{it.name}</p>
-                              <div className="flex gap-2 items-center text-[10px] text-slate-400">
-                                <span>باركود: <b className="text-slate-550 font-mono">{it.barcode}</b></span>
+                              <div className="flex gap-2 items-center text-[10px] text-[#222] font-bold">
+                                <span>باركود: <b className="text-[#222] font-mono font-black">{it.barcode}</b></span>
                                 <span>&bull;</span>
                                 <span>الوحدة: {it.unit}</span>
                               </div>
@@ -491,7 +491,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                             </td>
                             <td className="py-3 px-4">
                               {diff === 0 ? (
-                                <span className="text-[10px] text-slate-400 bg-slate-50 py-0.5 px-2 rounded-md">
+                                <span className="text-[10px] text-[#222] font-bold bg-slate-50 py-0.5 px-2 rounded-md">
                                   لا فارق (متطابق)
                                 </span>
                               ) : diff < 0 ? (
@@ -499,20 +499,20 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                                   {diff} {it.unit} (عجز)
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-black text-emerald-650 bg-emerald-50 py-0.5 px-2 rounded-md">
+                                <span className="text-[10px] font-black text-green-650 bg-green-50 py-0.5 px-2 rounded-md">
                                   +{diff} {it.unit} (زيادة)
                                 </span>
                               )}
                             </td>
                             <td className="py-3 px-4 font-black">
                               {diff === 0 ? (
-                                <span className="text-slate-400 font-normal">---</span>
+                                <span className="text-[#222] font-bold">---</span>
                               ) : diff < 0 ? (
                                 <span className="text-red-700">
                                   -{Math.abs(lossSurplus).toFixed(2)} ج.م
                                 </span>
                               ) : (
-                                <span className="text-emerald-700">
+                                <span className="text-green-700">
                                   +{lossSurplus.toFixed(2)} ج.م
                                 </span>
                               )}
@@ -527,7 +527,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
             </div>
 
             {/* Note Area & Submit Section */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
+            <div className="bg-white p-5 md:p-6 rounded-3xl border border-slate-200 space-y-4">
               <div>
                 <label className="block text-[11px] font-extrabold text-slate-700 mb-1.5">ملاحظات وتقرير جلسة الجرد الاستثنائية</label>
                 <textarea
@@ -540,8 +540,8 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
               </div>
 
               <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-3 border-t border-slate-100">
-                <p className="text-[10px] text-amber-700 bg-amber-50 rounded-lg p-2.5 font-semibold text-right max-w-lg leading-relaxed flex items-center gap-1.5 border border-amber-100">
-                  <AlertTriangle size={15} className="shrink-0 text-amber-800" />
+                <p className="text-[10px] text-yellow-700 bg-yellow-50 rounded-lg p-2.5 font-semibold text-right max-w-lg leading-relaxed flex items-center gap-1.5 border border-yellow-100">
+                  <AlertTriangle size={15} className="shrink-0 text-yellow-800" />
                   <span>تنبيه أمني محمي: جرد المخازن يقوم بالتعديل الصارم والمباشر لقاعدة البيانات، وسيسجل باسمك ورقابتك الإدارية على خادم الرقابة التفصيلية.</span>
                 </p>
 
@@ -560,7 +560,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
         </div>
       ) : (
         /* History Archive Section */
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6" id="audits-history-layout">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6" id="audits-history-layout">
           
           {/* History Lists Panel */}
           <div className="md:col-span-1 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 h-[650px] flex flex-col space-y-4">
@@ -571,11 +571,11 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
 
             <div className="flex-1 overflow-y-auto space-y-2">
               {loadingAudits ? (
-                <div className="p-8 text-center text-slate-400 font-bold text-xs animate-pulse">
+                <div className="p-8 text-center text-[#222] font-black text-xs animate-pulse">
                   جاري تحميل أرشيف المعاملات الدفترية...
                 </div>
               ) : audits.length === 0 ? (
-                <div className="p-12 text-center text-slate-400 font-bold text-xs">
+                <div className="p-12 text-center text-[#222] font-black text-xs">
                   لا توجد عمليات جرد سابقة محفوظة في الأرشيف الدفتري.
                 </div>
               ) : (
@@ -593,10 +593,10 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                       }`}
                     >
                       <div className="flex justify-between items-center w-full">
-                        <span className={`font-black uppercase text-[10px] ${isSelected ? "text-slate-200" : "text-slate-400"}`}>
+                        <span className={`font-black uppercase text-[10px] ${isSelected ? "text-slate-200" : "text-slate-900"}`}>
                           رقم السند: #{aud.id}
                         </span>
-                        <span className={`text-[9px] ${isSelected ? "text-slate-300" : "text-gray-400"}`}>
+                        <span className={`text-[9px] ${isSelected ? "text-slate-300" : "text-slate-900 font-extrabold"}`}>
                           {new Date(aud.timestamp).toLocaleDateString("ar-EG", {
                             year: "numeric",
                             month: "numeric",
@@ -616,14 +616,14 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
 
                       <div className="grid grid-cols-2 gap-1 border-t pt-2 w-full" style={{ borderColor: isSelected ? "#334155" : "#e2e8f0" }}>
                         <div>
-                          <span className={`block text-[9px] ${isSelected ? "text-slate-300" : "text-gray-400"}`}>إجمالي عجز:</span>
+                          <span className={`block text-[9px] ${isSelected ? "text-slate-300" : "text-slate-900 font-extrabold"}`}>إجمالي عجز:</span>
                           <span className={`font-black font-mono text-center ${isSelected ? "text-red-300" : "text-red-700"}`}>
                             -{aud.net_deficit.toFixed(2)} ج.م
                           </span>
                         </div>
                         <div>
-                          <span className={`block text-[9px] ${isSelected ? "text-slate-300" : "text-gray-400"}`}>إجمالي زيادة:</span>
-                          <span className={`font-black font-mono text-center ${isSelected ? "text-emerald-300" : "text-emerald-700"}`}>
+                          <span className={`block text-[9px] ${isSelected ? "text-slate-300" : "text-slate-900 font-extrabold"}`}>إجمالي زيادة:</span>
+                          <span className={`font-black font-mono text-center ${isSelected ? "text-green-300" : "text-green-700"}`}>
                             +{aud.net_surplus.toFixed(2)} ج.م
                           </span>
                         </div>
@@ -638,7 +638,7 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
           {/* Details Area */}
           <div className="md:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 h-[650px] flex flex-col space-y-4">
             {loadingDetail ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs font-black animate-pulse">
+              <div className="flex-1 flex flex-col items-center justify-center text-[#222] text-xs font-black animate-pulse">
                 جاري تحميل أرصدة وفروقات الجرد التفصيلية...
               </div>
             ) : auditDetail ? (
@@ -647,11 +647,11 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                 {/* Audit Metadata View */}
                 <div className="flex justify-between items-start border-b pb-4">
                   <div className="space-y-1">
-                    <span className="text-[10px] text-indigo-500 font-extrabold uppercase">محضر جرد وتسوية مخازن رقم #{auditDetail.audit.id}</span>
+                    <span className="text-[10px] text-slate-500 font-extrabold uppercase">محضر جرد وتسوية مخازن رقم #{auditDetail.audit.id}</span>
                     <h3 className="text-sm font-black text-slate-900">
                       مسؤول الجرد: {auditDetail.audit.audited_by}
                     </h3>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] text-slate-900 font-extrabold">
                       تاريخ المعاملة: {new Date(auditDetail.audit.timestamp).toLocaleString("ar-EG")}
                     </p>
                   </div>
@@ -669,23 +669,23 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                 {/* Grid financial indicators for past audit */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="bg-slate-50 p-3 rounded-xl text-right">
-                    <span className="block text-[9px] text-slate-400 font-bold">أصناف المحضر</span>
+                    <span className="block text-[9px] text-slate-900 font-black">أصناف المحضر</span>
                     <span className="text-xs font-black text-slate-800">{auditDetail.audit.total_items} صنف</span>
                   </div>
-                  <div className="bg-red-55/60 border border-red-100 p-3 rounded-xl text-right">
-                    <span className="block text-[9px] text-red-500 font-bold">العجز العام بالمحضر</span>
-                    <span className="text-xs font-mono font-black text-red-700">-{auditDetail.audit.net_deficit.toFixed(2)} ج.م</span>
+                  <div className="bg-red-50/70 border border-red-100 p-3 rounded-xl text-right">
+                    <span className="block text-[9px] text-[#b07070] font-bold">العجز العام بالمحضر</span>
+                    <span className="text-xs font-mono font-black text-[#b07070]">-{auditDetail.audit.net_deficit.toFixed(2)} ج.م</span>
                   </div>
-                  <div className="bg-emerald-55/60 border border-emerald-100 p-3 rounded-xl text-right">
-                    <span className="block text-[9px] text-emerald-600 font-bold">الزيادات المستثناة</span>
-                    <span className="text-xs font-mono font-black text-emerald-750">+{auditDetail.audit.net_surplus.toFixed(2)} ج.م</span>
+                  <div className="bg-green-50/70 border border-green-100 p-3 rounded-xl text-right">
+                    <span className="block text-[9px] text-[#739e73] font-bold">الزيادات المستثناة</span>
+                    <span className="text-xs font-mono font-black text-[#739e73]">+{auditDetail.audit.net_surplus.toFixed(2)} ج.م</span>
                   </div>
                 </div>
 
                 {/* Past audit notes */}
                 {auditDetail.audit.notes && (
-                  <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-xl text-right space-y-0.5">
-                    <span className="block text-[9px] text-indigo-700 font-extrabold">&bull; تقرير وملاحظات الجلسة:</span>
+                  <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-right space-y-0.5">
+                    <span className="block text-[9px] text-slate-700 font-extrabold">&bull; تقرير وملاحظات الجلسة:</span>
                     <p className="text-[11px] text-slate-750 font-medium leading-relaxed">
                       {auditDetail.audit.notes}
                     </p>
@@ -693,12 +693,12 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                 )}
 
                 {/* Audit Items Diff list */}
-                <span className="block text-[10px] font-black text-slate-400">جدول الاختلافات والتسوية العينية للمخزن:</span>
+                <span className="block text-[10px] font-black text-slate-900">جدول الاختلافات والتسوية العينية للمخزن:</span>
                 
                 <div className="flex-1 overflow-y-auto border border-slate-150 rounded-2xl bg-white">
                   <table className="w-full text-right table-auto border-collapse my-0 text-xs">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-500 font-bold text-[10px] uppercase border-b border-slate-150">
+                      <tr className="bg-slate-50 text-slate-900 font-extrabold text-[10px] uppercase border-b border-slate-150">
                         <th className="py-2.5 px-3.5">اسم الصنف</th>
                         <th className="py-2.5 px-3.5 text-center">الكمية المقيدة</th>
                         <th className="py-2.5 px-3.5 text-center">الكمية الموجدة</th>
@@ -712,29 +712,29 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
                         <tr key={it.id} className="hover:bg-slate-50/50">
                           <td className="py-2.5 px-3.5">
                             <span className="font-extrabold text-slate-800">{it.name}</span>
-                            <span className="block text-[9px] text-slate-400 font-mono">#{it.barcode}</span>
+                            <span className="block text-[9px] text-slate-800 font-mono font-bold">#{it.barcode}</span>
                           </td>
-                          <td className="py-2.5 px-3.5 text-center text-slate-500">{it.system_qty}</td>
+                          <td className="py-2.5 px-3.5 text-center text-slate-900 font-bold">{it.system_qty}</td>
                           <td className="py-2.5 px-3.5 text-center text-slate-800 font-black">{it.actual_qty}</td>
                           <td className="py-2.5 px-3.5 text-center">
                             {it.difference === 0 ? (
-                              <span className="text-slate-400">مطابق</span>
+                              <span className="text-slate-800 font-bold">مطابق</span>
                             ) : it.difference < 0 ? (
                               <span className="text-red-650 font-black font-mono">{it.difference}</span>
                             ) : (
-                              <span className="text-emerald-650 font-black font-mono">+{it.difference}</span>
+                              <span className="text-green-650 font-black font-mono">+{it.difference}</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3.5 text-slate-500">{it.cost_price.toFixed(2)} ج.م</td>
+                          <td className="py-2.5 px-3.5 text-slate-900 font-bold">{it.cost_price.toFixed(2)} ج.م</td>
                           <td className="py-2.5 px-3.5 text-left font-black">
                             {it.loss_surplus_value === 0 ? (
-                              <span className="text-slate-400">---</span>
+                              <span className="text-slate-800 font-bold">---</span>
                             ) : it.loss_surplus_value < 0 ? (
                               <span className="text-red-750">
                                 -{Math.abs(it.loss_surplus_value).toFixed(2)} ج.م
                               </span>
                             ) : (
-                              <span className="text-emerald-750">
+                              <span className="text-green-750">
                                 +{it.loss_surplus_value.toFixed(2)} ج.م
                               </span>
                             )}
@@ -747,13 +747,13 @@ export default function InventoryAudit({ currentUser }: InventoryAuditProps) {
 
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 text-slate-400 text-xs font-bold leading-relaxed">
-                <div className="w-12 h-12 bg-slate-50 text-slate-450 border border-dashed border-slate-200 rounded-full flex items-center justify-center">
+              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 text-slate-800 text-xs font-bold leading-relaxed">
+                <div className="w-12 h-12 bg-slate-50 text-slate-950 border border-dashed border-slate-200 rounded-full flex items-center justify-center">
                   <FileText size={22} />
                 </div>
                 <div>
-                  <p>الرجاء تحديد أحد محاضر وجلسات الجرد من القائمة الجانبية اليمنى</p>
-                  <p className="text-[10px] text-gray-400 font-normal">لعرض تقرير تسوية الكميات التفصيلية وقيم العجز والزيادة بالأوراق الرسمية.</p>
+                  <p className="font-extrabold text-slate-950">الرجاء تحديد أحد محاضر وجلسات الجرد من القائمة الجانبية اليمنى</p>
+                  <p className="text-[10px] text-slate-800 font-bold">لعرض تقرير تسوية الكميات التفصيلية وقيم العجز والزيادة بالأوراق الرسمية.</p>
                 </div>
               </div>
             )}

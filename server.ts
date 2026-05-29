@@ -72,7 +72,8 @@ async function startServer() {
       wholesale_price REAL,
       quantity INTEGER,
       unit TEXT,
-      low_stock_limit INTEGER
+      low_stock_limit INTEGER,
+      category TEXT DEFAULT 'عام'
     )
   `);
 
@@ -149,6 +150,12 @@ async function startServer() {
 
   try {
     await dbRun("ALTER TABLE items ADD COLUMN is_unlimited INTEGER DEFAULT 0");
+  } catch (err) {
+    // Column already exists, ignore
+  }
+
+  try {
+    await dbRun("ALTER TABLE items ADD COLUMN category TEXT DEFAULT 'عام'");
   } catch (err) {
     // Column already exists, ignore
   }
@@ -630,11 +637,12 @@ async function startServer() {
 
   app.post("/api/items", async (req, res) => {
     try {
-      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, logCreator } = req.body;
+      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, logCreator } = req.body;
       const isUnlimitedVal = is_unlimited ? 1 : 0;
+      const categoryVal = category || 'عام';
       const result = await dbRun(
-        "INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), Number(quantity), unit, Number(low_stock_limit), isUnlimitedVal]
+        "INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), Number(quantity), unit, Number(low_stock_limit), isUnlimitedVal, categoryVal]
       );
 
       await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'إضافة صنف', ?)", [
@@ -652,7 +660,8 @@ async function startServer() {
   app.put("/api/items/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, logCreator } = req.body;
+      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, logCreator } = req.body;
+      const categoryVal = category || 'عام';
       
       const original = await dbGet("SELECT * FROM items WHERE id = ?", [id]);
       if (!original) {
@@ -682,10 +691,13 @@ async function startServer() {
       if (Number(original.is_unlimited || 0) !== isUnlimitedVal) {
         changes.push(`نوع المخزون: ${original.is_unlimited === 1 ? "غير معلوم" : "محدد"} -> ${isUnlimitedVal === 1 ? "غير معلوم" : "محدد"}`);
       }
+      if (original.category !== categoryVal) {
+        changes.push(`التصنيف: "${original.category}" -> "${categoryVal}"`);
+      }
 
       await dbRun(
-        "UPDATE items SET barcode = ?, name = ?, purchase_price = ?, retail_price = ?, wholesale_price = ?, quantity = ?, unit = ?, low_stock_limit = ?, is_unlimited = ? WHERE id = ?",
-        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), targetQuantity, unit, Number(low_stock_limit), isUnlimitedVal, id]
+        "UPDATE items SET barcode = ?, name = ?, purchase_price = ?, retail_price = ?, wholesale_price = ?, quantity = ?, unit = ?, low_stock_limit = ?, is_unlimited = ?, category = ? WHERE id = ?",
+        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), targetQuantity, unit, Number(low_stock_limit), isUnlimitedVal, categoryVal, id]
       );
 
       if (changes.length > 0) {

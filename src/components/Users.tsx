@@ -155,15 +155,15 @@ export default function UsersManagement({ currentUser }: UsersProps) {
   };
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-6 font-sans select-none" id="users-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none scrollbar-none" id="users-view" style={{ direction: "rtl" }}>
       {/* Header section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-gray-100 shadow-sm">
         <div className="text-right">
           <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
             <Users className="text-slate-950" />
             <span>إدارة شؤون موظفي الكاشير والمستخدمين</span>
           </h2>
-          <p className="text-xs text-gray-400 mt-1">تعديل صلاحيات بائعي الكشك، إعادة تعيين كلمات المرور، وربط البوابات المالية بكل أمان</p>
+          <p className="text-xs text-slate-900 font-extrabold mt-1">تعديل صلاحيات بائعي الكشك، إعادة تعيين كلمات المرور، وربط البوابات المالية بكل أمان</p>
         </div>
 
         {currentUser?.role === "admin" && (
@@ -194,13 +194,13 @@ export default function UsersManagement({ currentUser }: UsersProps) {
 
       {/* Main Staff grid cards */}
       {loading ? (
-        <div className="p-12 text-center text-gray-400">جاري تحميل موظفي الكاشير والمخازن...</div>
+        <div className="p-12 text-center text-[#222] font-bold">جاري تحميل موظفي الكاشير والمخازن...</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="users-grid">
           {users.map((u) => (
             <div
               key={u.id}
-              className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              className="bg-white rounded-3xl p-5 md:p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
               id={`user-card-${u.id}`}
             >
               {currentUser?.role === "admin" && (
@@ -216,7 +216,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
                   <button
                     id={`btn-delete-user-${u.id}`}
                     onClick={() => handleDelete(u.id)}
-                    className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg cursor-pointer"
+                    className="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/40 rounded-lg cursor-pointer"
                     title="حذف حساب"
                   >
                     <Trash2 size={13} />
@@ -229,20 +229,20 @@ export default function UsersManagement({ currentUser }: UsersProps) {
                   <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${u.role === "admin" ? "bg-slate-950 text-white border border-slate-900" : u.role === "cashier" ? "bg-slate-200 text-slate-800" : "bg-slate-150 text-slate-600"}`}>
                     {u.role === "admin" ? "مدير النظام العام" : u.role === "cashier" ? "كاشير المبيعات" : "أمين المخزن"}
                   </span>
-                  <Shield size={16} className="text-slate-400" />
+                  <Shield size={16} className="text-[#222]" />
                 </div>
 
                 <div className="space-y-0.5">
                   <h4 className="font-extrabold text-gray-800 text-sm">{u.name}</h4>
-                  <p className="text-[11px] text-gray-400 font-mono">اسم المستخدم: @{u.username}</p>
+                  <p className="text-[11px] text-slate-800 font-mono font-bold">اسم المستخدم: @{u.username}</p>
                 </div>
 
                 {/* Display permissions list badges */}
                 <div className="pt-3 border-t border-slate-50">
-                  <p className="text-[9px] font-bold text-gray-400 mb-2 uppercase">الصلاحيات المصرحة</p>
+                  <p className="text-[9px] font-extrabold text-slate-800 mb-2 uppercase">الصلاحيات المصرحة</p>
                   <div className="flex flex-wrap gap-1 justify-start">
                     {u.role === "admin" ? (
-                      <span className="bg-amber-500/10 text-amber-700 text-[9px] font-extrabold px-2 py-0.5 rounded-full">صلاحية مطلقة كاملة</span>
+                      <span className="bg-yellow-500/10 text-yellow-700 text-[9px] font-extrabold px-2 py-0.5 rounded-full">صلاحية مطلقة كاملة</span>
                     ) : u.permissions && u.permissions.length > 0 ? (
                       u.permissions.map((p, idx) => {
                         let label = p;
@@ -281,7 +281,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
             <button
               id="btn-close-user-modal"
               onClick={() => setShowModal(false)}
-              className="absolute top-4 left-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-gray-400 hover:text-gray-600 transition-all cursor-pointer"
+              className="absolute top-4 left-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-[#222] hover:text-gray-600 transition-all cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -299,7 +299,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
             <form onSubmit={handleSubmit} className="space-y-4 text-right">
               {/* Display Name */}
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">الاسم الكامل للموظف</label>
+                <label className="block text-xs font-extrabold text-slate-800 mb-1">الاسم الكامل للموظف</label>
                 <input
                   id="modal-user-displayname"
                   type="text"
@@ -314,7 +314,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
               {/* Username & Password */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">اسم المستخدم</label>
+                  <label className="block text-xs font-extrabold text-slate-800 mb-1">اسم المستخدم</label>
                   <input
                     id="modal-user-username"
                     type="text"
@@ -326,7 +326,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">
+                  <label className="block text-xs font-extrabold text-slate-800 mb-1">
                     {selectedUser ? "كلمة المرور الجديدة" : "كلمة المرور"}
                   </label>
                   <input
@@ -343,7 +343,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
 
               {/* Base Role selection */}
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">الدور الفعلي الأساسي</label>
+                <label className="block text-xs font-extrabold text-slate-800 mb-1">الدور الفعلي الأساسي</label>
                 <select
                   id="modal-user-role"
                   value={role}

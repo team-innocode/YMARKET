@@ -58,7 +58,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
     return (
       <div className="flex-1 p-6 flex flex-col items-center justify-center text-right font-sans select-none" id="reports-unauthorized" style={{ direction: "rtl" }}>
         <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center max-w-md space-y-4 shadow-sm">
-          <div className="w-12 h-12 bg-red-50 text-red-650 rounded-full flex items-center justify-center mx-auto shadow-sm">
+          <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
             <AlertTriangle className="text-red-700" size={24} />
           </div>
           <h3 className="text-base font-black text-slate-900 font-extrabold">صلاحية غير كافية للدخول</h3>
@@ -392,7 +392,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
             <BarChart3 className="text-slate-950" size={24} />
             <span>نظام الحسابات التحليلي وإدارة الشركاء المتقدم</span>
           </h2>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-slate-900 font-extrabold mt-1">
             إدارة متكاملة للأرباح، المصروفات التشغيلية، ومستحقات الشركاء بالتفصيل مع تصدير فواتير حرارية 80mm
           </p>
         </div>
@@ -418,7 +418,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                 className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-100 p-2.5 rounded-xl text-xs font-bold text-gray-700 cursor-pointer transition-all"
                 title="تصدير Excel CSV"
               >
-                <FileSpreadsheet size={15} className="text-emerald-700" />
+                <FileSpreadsheet size={15} className="text-green-700" />
                 <span>تصدير Excel</span>
               </button>
               <button
@@ -436,13 +436,13 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
       </div>
 
       {/* Primary Navigation Tabs */}
-      <div className="flex border-b border-gray-200 gap-1.5 no-print" id="reports-tab-navigation">
+      <div className="flex border-b border-gray-200 gap-1.5 no-print overflow-x-auto whitespace-nowrap scrollbar-none pb-1" id="reports-tab-navigation">
         <button
           onClick={() => setActiveTab("financial_status")}
-          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer shrink-0 ${
             activeTab === "financial_status" 
               ? "border-slate-950 text-slate-950 bg-white shadow-xs font-black" 
-              : "border-transparent text-gray-400 hover:text-gray-700 hover:bg-slate-50"
+              : "border-transparent text-[#222] hover:text-gray-700 hover:bg-slate-50"
           }`}
         >
           <BarChart3 size={15} />
@@ -450,10 +450,10 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
         </button>
         <button
           onClick={() => setActiveTab("partners_ledger")}
-          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer shrink-0 ${
             activeTab === "partners_ledger" 
               ? "border-slate-950 text-slate-950 bg-white shadow-xs font-black" 
-              : "border-transparent text-gray-400 hover:text-gray-700 hover:bg-slate-50"
+              : "border-transparent text-[#222] hover:text-gray-700 hover:bg-slate-50"
           }`}
         >
           <Users size={15} />
@@ -461,10 +461,10 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
         </button>
         <button
           onClick={() => setActiveTab("expenses_manager")}
-          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+          className={`px-5 py-3 text-xs font-extrabold rounded-t-2xl transition-all border-b-2 flex items-center gap-2 cursor-pointer shrink-0 ${
             activeTab === "expenses_manager" 
               ? "border-slate-950 text-slate-950 bg-white shadow-xs font-black" 
-              : "border-transparent text-gray-400 hover:text-gray-700 hover:bg-slate-50"
+              : "border-transparent text-[#222] hover:text-gray-700 hover:bg-slate-50"
           }`}
         >
           <CreditCard size={15} />
@@ -478,19 +478,19 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
         <div className="lg:col-span-4 grid grid-cols-3 gap-1.5">
           <button
             onClick={() => setPreset("today")}
-            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
+            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-[#222] py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
           >
             حساب اليوم
           </button>
           <button
             onClick={() => setPreset("month")}
-            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
+            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-[#222] py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
           >
             الشهر المالي
           </button>
           <button
             onClick={() => setPreset("year")}
-            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-gray-600 py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
+            className="bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-[#222] py-2.5 px-2 rounded-xl border border-slate-100/50 transition-all cursor-pointer"
           >
             العام بالكامل
           </button>
@@ -499,7 +499,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
         {/* Custom date range inputs */}
         <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-right">
           <div>
-            <label className="block text-[10px] font-bold text-gray-400 mb-1 leading-none">تاريخ الابتداء</label>
+            <label className="block text-[10px] font-bold text-[#222] mb-1 leading-none">تاريخ الابتداء</label>
             <input
               type="date"
               value={startDate}
@@ -520,7 +520,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
         {/* Financial reports selectors */}
         <div className="lg:col-span-3 text-right">
-          <label className="block text-[10px] font-bold text-gray-400 mb-1 leading-none">تصفية نوع المستندات</label>
+          <label className="block text-[10px] font-bold text-[#222] mb-1 leading-none">تصفية نوع المستندات</label>
           <select
             value={reportType}
             onChange={(e: any) => setReportType(e.target.value)}
@@ -561,37 +561,37 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                 {/* 1. Sales banner */}
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs text-right hover:shadow-md transition-all">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-bold text-gray-400">حجم مبيعات الفترة</span>
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                    <span className="text-[10px] font-extrabold text-slate-800">حجم مبيعات الفترة</span>
+                    <div className="w-8 h-8 rounded-lg bg-slate-50 text-slate-700 flex items-center justify-center">
                       <TrendingUp size={16} />
                     </div>
                   </div>
-                  <h4 className="text-lg font-black text-slate-900 mt-2">{(totalSales).toFixed(2)} ج.م</h4>
-                  <p className="text-[9px] text-gray-400 mt-1">تداول {data?.invoices?.filter((i: any) => i.type === "sales").length || 0} عملية بيع ناجحة</p>
+                  <h4 className="text-lg font-black text-slate-950 mt-2">{(totalSales).toFixed(2)} ج.م</h4>
+                  <p className="text-[9px] text-slate-900 font-extrabold mt-1">تداول {data?.invoices?.filter((i: any) => i.type === "sales").length || 0} عملية بيع ناجحة</p>
                 </div>
 
                 {/* 2. Purchases */}
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs text-right hover:shadow-md transition-all">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-bold text-gray-400">فواتير مشتريات وتوريد بضاعة</span>
-                    <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                    <span className="text-[10px] font-extrabold text-slate-800">فواتير مشتريات وتوريد بضاعة</span>
+                    <div className="w-8 h-8 rounded-lg bg-slate-50 text-slate-600 flex items-center justify-center">
                       <TrendingDown size={16} />
                     </div>
                   </div>
-                  <h4 className="text-lg font-black text-slate-900 mt-2">{(totalPurchases).toFixed(2)} ج.m</h4>
-                  <p className="text-[9px] text-gray-400 mt-1">تكاليف توريدات الموردين المسجلة</p>
+                  <h4 className="text-lg font-black text-slate-950 mt-2">{(totalPurchases).toFixed(2)} ج.m</h4>
+                  <p className="text-[9px] text-slate-900 font-extrabold mt-1">تكاليف توريدات الموردين المسجلة</p>
                 </div>
 
                 {/* 3. Expenses */}
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs text-right hover:shadow-md transition-all">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-bold text-gray-400">المصاريف التشغيلية الرأسمالية</span>
-                    <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <span className="text-[10px] font-extrabold text-slate-800">المصاريف التشغيلية الرأسمالية</span>
+                    <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
                       <CreditCard size={16} />
                     </div>
                   </div>
-                  <h4 className="text-lg font-black text-rose-700 mt-2">{(totalExpensesSum).toFixed(2)} ج.م</h4>
-                  <p className="text-[9px] text-gray-400 mt-1">تأسيس وصيانة وتشغيل فوري في هذه الفترة</p>
+                  <h4 className="text-lg font-black text-[#b07070] mt-2">{(totalExpensesSum).toFixed(2)} ج.م</h4>
+                  <p className="text-[9px] text-slate-900 font-extrabold mt-1">تأسيس وصيانة وتشغيل فوري في هذه الفترة</p>
                 </div>
 
                 {/* 4. Net Profits */}
@@ -601,11 +601,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                   </div>
                   <div className="flex justify-between items-center relative z-10">
                     <span className="text-[10px] font-bold text-slate-400">الربح الصافي الفعلي</span>
-                    <div className="w-8 h-8 rounded-lg bg-slate-800 text-teal-400 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center">
                       <DollarSign size={16} />
                     </div>
                   </div>
-                  <h4 className={`text-lg font-black mt-2 ${netProfit >= 0 ? "text-teal-400" : "text-rose-400"}`}>
+                  <h4 className={`text-lg font-black mt-2 ${netProfit >= 0 ? "text-[#739e73]" : "text-[#b07070]"}`}>
                     {(netProfit).toFixed(2)} ج.م
                   </h4>
                   <p className="text-[9px] text-slate-400 mt-1">الربح الصافي = (المبيعات - التكلفة) - التشغيلي</p>
@@ -625,8 +625,8 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                     </p>
 
                     {/* Partners table summary */}
-                    <div className="bg-white rounded-2xl border overflow-hidden">
-                      <table className="w-full text-[11px] text-right">
+                    <div className="bg-white rounded-2xl border overflow-x-auto scrollbar-none">
+                      <table className="w-full text-[11px] text-right min-w-[500px]">
                         <thead>
                           <tr className="bg-slate-100/65 font-bold border-b text-slate-700">
                             <th className="py-2 px-3">اسم الشريك</th>
@@ -641,11 +641,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                               <td className="py-2.5 px-3 font-bold">{p.name}</td>
                               <td className="py-2.5 px-3 text-center">
                                 {p.netProfitShare.toFixed(2)} ج.م
-                                <span className="text-[9px] text-slate-400 block">({p.fixed_profit_percentage}%)</span>
+                                <span className="text-[9px] text-[#222] font-bold block">({p.fixed_profit_percentage}%)</span>
                               </td>
                               <td className="py-2.5 px-3 text-center">
                                 {p.purchaseShare.toFixed(2)} ج.م
-                                <span className="text-[9px] text-slate-400 block">({p.purchase_percentage}%)</span>
+                                <span className="text-[9px] text-[#222] font-bold block">({p.purchase_percentage}%)</span>
                               </td>
                               <td className="py-2.5 px-3 text-left font-black text-slate-900">{p.finalPayout.toFixed(2)} ج.م</td>
                             </tr>
@@ -658,11 +658,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                   {/* Cashier Share Calculator Form inside Reports */}
                   <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-250 text-right space-y-4">
                     <div className="border-b pb-3 mb-2">
-                      <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                        <Percent size={14} className="text-indigo-600" />
+                       <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                        <Percent size={14} className="text-slate-600" />
                         <span>احتساب عمولة الكاشير ومصدر خصمها</span>
                       </h4>
-                      <p className="text-[10px] text-slate-400 mt-1">تحديد مكافأة الكاشير من صافي ربح تداولات السوبرماركت</p>
+                      <p className="text-[10px] text-[#222] font-semibold mt-1">تحديد مكافأة الكاشير من صافي ربح تداولات السوبرماركت</p>
                     </div>
 
                     <div className="space-y-3">
@@ -680,7 +680,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                           />
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 font-bold text-xs">%</div>
                         </div>
-                        <p className="text-[9px] text-gray-400 mt-1">القيمة المحتسبة: <span className="font-bold text-slate-800">{cashierCommissionAmount.toFixed(2)} ج.م</span></p>
+                        <p className="text-[9px] text-[#222] font-extrabold mt-1">القيمة المحتسبة: <span className="font-bold text-slate-800">{cashierCommissionAmount.toFixed(2)} ج.م</span></p>
                       </div>
 
                       {partners.length > 0 && cashierCommissionAmount > 0 && (
@@ -701,7 +701,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                                         setCashierPayingPartners([...cashierPayingPartners, p.id]);
                                       }
                                     }}
-                                    className="rounded border-gray-300 text-indigo-500 font-bold focus:ring-indigo-500"
+                                    className="rounded border-gray-300 text-slate-500 font-bold focus:ring-slate-500"
                                   />
                                   <span>{p.name} ({p.fixed_profit_percentage}%)</span>
                                 </label>
@@ -720,13 +720,13 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 mb-4 gap-3 text-right">
                   <div>
                     <h3 className="font-extrabold text-sm text-slate-900">كشف السجلات والوثائق التفصيلية بالميزانية</h3>
-                    <p className="text-[10px] text-gray-400">سجل مفصل للعمليات التي خضعت للتصفية أعلاه</p>
+                    <p className="text-[10px] text-[#222] font-semibold">سجل مفصل للعمليات التي خضعت للتصفية أعلاه</p>
                   </div>
                 </div>
 
                 {reportType === "stock" ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-right text-xs">
+                  <div className="overflow-x-auto scrollbar-none">
+                    <table className="w-full text-right text-xs min-w-[800px]">
                       <thead>
                         <tr className="bg-slate-50 border-b font-bold text-gray-700">
                           <th className="py-2.5 px-3">رقم الباركود</th>
@@ -744,7 +744,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                             <td className="py-3 px-3 font-bold text-slate-900">{it.name}</td>
                             <td className="py-3 px-3 text-center">{it.purchase_price.toFixed(2)} ج.م</td>
                             <td className="py-3 px-3 text-center font-bold text-slate-800">{it.retail_price.toFixed(2)} ج.م</td>
-                            <td className={`py-3 px-3 text-center font-black ${it.quantity <= it.low_stock_limit ? "text-rose-600 bg-rose-50" : "text-green-600"}`}>
+                            <td className={`py-3 px-3 text-center font-black ${it.quantity <= it.low_stock_limit ? "text-[#b07070] bg-red-50" : "text-[#739e73]"}`}>
                               {it.quantity}
                             </td>
                             <td className="py-3 px-3 text-left text-gray-405">{it.unit}</td>
@@ -754,8 +754,8 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                     </table>
                   </div>
                 ) : reportType === "expenses" ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-right text-xs">
+                  <div className="overflow-x-auto scrollbar-none">
+                    <table className="w-full text-right text-xs min-w-[800px]">
                       <thead>
                         <tr className="bg-slate-50 border-b font-bold text-gray-700">
                           <th className="py-2.5 px-3">بند المصروف</th>
@@ -770,27 +770,27 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                           expenses.map((ex: any) => (
                             <tr key={ex.id} className="hover:bg-slate-50 transition-all">
                               <td className="py-3 px-3 font-bold text-slate-900">{ex.title}</td>
-                              <td className="py-3 px-3 text-center font-black text-rose-600">-{ex.amount.toFixed(2)} ج.م</td>
+                              <td className="py-3 px-3 text-center font-black text-[#b07070]">-{ex.amount.toFixed(2)} ج.م</td>
                               <td className="py-3 px-3 text-center font-mono">{ex.date}</td>
                               <td className="py-3 px-3 text-center">
                                 <span className="bg-slate-100 text-slate-800 font-bold px-2.5 py-0.5 rounded-full text-[10px]">
                                   {ex.category}
                                 </span>
                               </td>
-                              <td className="py-3 px-3 text-left truncate max-w-[200px] text-gray-400">{ex.notes || "لا يوجد"}</td>
+                              <td className="py-3 px-3 text-left truncate max-w-[200px] text-[#222] font-semibold">{ex.notes || "لا يوجد"}</td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={5} className="py-12 text-center text-gray-400">لا يوجد مصاريف تشغيلية مقيدة ضمن التواريخ المحددة.</td>
+                            <td colSpan={5} className="py-12 text-center text-[#222] font-bold">لا يوجد مصاريف تشغيلية مقيدة ضمن التواريخ المحددة.</td>
                           </tr>
                         )}
                       </tbody>
                     </table>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto font-sans">
-                    <table className="w-full text-right text-xs">
+                  <div className="overflow-x-auto font-sans scrollbar-none">
+                    <table className="w-full text-right text-xs min-w-[800px]">
                       <thead>
                         <tr className="bg-slate-50 border-b font-bold text-gray-700">
                           <th className="py-2.5 px-3">رقم الفاتورة</th>
@@ -814,7 +814,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                                   {inv.type === "sales" ? "مبيعات" : "مشتريات"}
                                 </span>
                               </td>
-                              <td className="py-3 px-3 text-center text-rose-500 font-bold">-{inv.discount.toFixed(2)} ج.م</td>
+                              <td className="py-3 px-3 text-center text-[#b07070] font-bold">-{inv.discount.toFixed(2)} ج.م</td>
                               <td className="py-3 px-3 text-center font-semibold text-slate-500">
                                 {inv.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة العامة"}
                               </td>
@@ -823,7 +823,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={7} className="py-12 text-center text-gray-400">لا يوجد فواتير مقيدة بالفترة المفلترة.</td>
+                            <td colSpan={7} className="py-12 text-center text-[#222] font-bold">لا يوجد فواتير مقيدة بالفترة المفلترة.</td>
                           </tr>
                         )}
                       </tbody>
@@ -888,7 +888,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                             </button>
                             <button
                               onClick={() => handleDeletePartner(p.id)}
-                              className="p-1.5 bg-rose-50 hover:bg-rose-100 rounded-lg text-rose-600 cursor-pointer"
+                              className="p-1.5 bg-red-50 hover:bg-red-100 rounded-lg text-red-600 cursor-pointer"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -896,9 +896,9 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                         </div>
 
                         <h4 className="font-extrabold text-sm text-slate-900 pt-1">{p.name}</h4>
-                        <div className="border-b pb-2 flex gap-4 text-[10px] font-bold text-slate-500">
-                          <span className="flex items-center gap-1"><Percent size={12} className="text-slate-400" /> ربح ثابت: {p.fixed_profit_percentage}%</span>
-                          <span className="flex items-center gap-1"><Percent size={12} className="text-slate-400" /> من مشتريات: {p.purchase_percentage}%</span>
+                        <div className="border-b pb-2 flex gap-4 text-[10px] font-black text-[#222]">
+                          <span className="flex items-center gap-1"><Percent size={12} className="text-[#222]" /> ربح ثابت: {p.fixed_profit_percentage}%</span>
+                          <span className="flex items-center gap-1"><Percent size={12} className="text-[#222]" /> من مشتريات: {p.purchase_percentage}%</span>
                         </div>
                       </div>
 
@@ -913,7 +913,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                           <span className="font-extrabold text-slate-800">{p.netProfitShare.toFixed(2)} ج.م</span>
                         </div>
                         {p.cashierDeductionShare > 0 && (
-                          <div className="flex justify-between items-center text-[10px] font-medium text-rose-600">
+                          <div className="flex justify-between items-center text-[10px] font-medium text-[#b07070]">
                             <span>خصم مساهمة عمولة الكاشير:</span>
                             <span className="font-mono font-bold">-{p.cashierDeductionShare.toFixed(2)} ج.م</span>
                           </div>
@@ -939,7 +939,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                   ))}
                 </div>
               ) : (
-                <div className="bg-white p-16 text-center text-gray-400 rounded-3xl border text-sm">
+                <div className="bg-white p-16 text-center text-[#222] font-semibold rounded-3xl border text-sm">
                   لا يتواجد شركاء ماليون بقاعدة البيانات حالياً. اضغط على الزر أعلاه لإدراج أول شريك.
                 </div>
               )}
@@ -978,8 +978,8 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
               {/* Detailed Ledger Grid */}
               <div className="bg-white rounded-3xl border border-gray-100 shadow-xs p-6 overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs">
+                <div className="overflow-x-auto scrollbar-none">
+                  <table className="w-full text-right text-xs min-w-[800px]">
                     <thead>
                       <tr className="bg-slate-50 border-b font-bold text-gray-700">
                         <th className="py-2.5 px-3">مستند المصروف / العنوان</th>
@@ -995,14 +995,14 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                         expenses.map((ex) => (
                           <tr key={ex.id} className="hover:bg-slate-50/70 transition-all font-sans">
                             <td className="py-3 px-3 font-bold text-slate-900">{ex.title}</td>
-                            <td className="py-3 px-3 text-center font-black text-rose-600">-{ex.amount.toFixed(2)} ج.م</td>
+                            <td className="py-3 px-3 text-center font-black text-[#b07070]">-{ex.amount.toFixed(2)} ج.م</td>
                             <td className="py-3 px-3 text-center font-mono">{ex.date}</td>
                             <td className="py-3 px-3 text-center">
                               <span className="bg-slate-100 text-slate-800 font-extrabold px-3 py-0.5 rounded-xl text-[10px]">
                                 {ex.category}
                               </span>
                             </td>
-                            <td className="py-3 px-3 text-right max-w-[250px] truncate text-slate-400 font-medium">{ex.notes || "لا يوجد ملاحظات إضافية"}</td>
+                            <td className="py-3 px-3 text-right max-w-[250px] truncate text-[#222] font-semibold">{ex.notes || "لا يوجد ملاحظات إضافية"}</td>
                             <td className="py-3 px-3 text-left no-print">
                               <div className="flex gap-1.5 justify-end">
                                 <button
@@ -1017,7 +1017,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                                 </button>
                                 <button
                                   onClick={() => handleDeleteExpense(ex.id)}
-                                  className="p-1.5 bg-rose-50 hover:bg-rose-100 rounded-lg text-rose-600 cursor-pointer"
+                                  className="p-1.5 bg-red-50 hover:bg-red-100 rounded-lg text-red-600 cursor-pointer"
                                 >
                                   <Trash2 size={13} />
                                 </button>
@@ -1027,7 +1027,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={6} className="py-12 text-center text-slate-400">لا يتواجد بنود مصرفية مسجلة للتواريخ المحددة.</td>
+                          <td colSpan={6} className="py-12 text-center text-[#222] font-bold">لا يتواجد بنود مصرفية مسجلة للتواريخ المحددة.</td>
                         </tr>
                       )}
                     </tbody>
@@ -1042,11 +1042,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
       {/* dialog 1: Partner ADD/EDIT form Modal */}
       {showPartnerModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 text-right no-print">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-sm border shadow-2xl relative">
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 text-right no-print">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-sm border shadow-xl relative max-h-[90vh] overflow-y-auto scrollbar-none">
             <button
               onClick={() => setShowPartnerModal(false)}
-              className="absolute top-4 left-4 p-1.5 bg-slate-50 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-gray-700 cursor-pointer"
+              className="absolute top-4 left-4 p-1.5 bg-slate-50 hover:bg-slate-100 rounded-lg text-[#222] hover:text-gray-700 cursor-pointer"
             >
               <X size={15} />
             </button>
@@ -1056,25 +1056,25 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
             </h3>
 
             {partnerError && (
-              <p className="bg-rose-50 text-rose-700 border p-2.5 rounded-xl text-[10px] font-bold mb-3">{partnerError}</p>
+              <p className="bg-red-50 text-red-700 border p-2.5 rounded-xl text-[10px] font-bold mb-3">{partnerError}</p>
             )}
 
             <form onSubmit={handleSavePartner} className="space-y-4 text-xs font-semibold">
               <div>
-                <label className="block text-slate-600 mb-1">اسم الشريك التعاقدي بالكامل</label>
+                <label className="block text-slate-800 font-extrabold mb-1">اسم الشريك التعاقدي بالكامل</label>
                 <input
                   type="text"
                   required
                   value={partnerForm.name}
                   onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
                   placeholder="مثال: الحاج طارق السويدي"
-                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right"
+                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right text-slate-900 font-bold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 mb-1">نسبة الأرباح الصافية %</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">نسبة الأرباح الصافية %</label>
                   <input
                     type="number"
                     required
@@ -1084,11 +1084,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                     value={partnerForm.fixed_profit_percentage || ""}
                     onChange={(e) => setPartnerForm({ ...partnerForm, fixed_profit_percentage: parseFloat(e.target.value) || 0 })}
                     placeholder="مثال: 20"
-                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-mono"
+                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-mono text-slate-900 font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">نسبة من المشتريات %</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">نسبة من المشتريات %</label>
                   <input
                     type="number"
                     required
@@ -1098,7 +1098,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                     value={partnerForm.purchase_percentage || ""}
                     onChange={(e) => setPartnerForm({ ...partnerForm, purchase_percentage: parseFloat(e.target.value) || 0 })}
                     placeholder="مثال: 5"
-                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-mono"
+                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-mono text-slate-900 font-bold"
                   />
                 </div>
               </div>
@@ -1116,11 +1116,11 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
       {/* dialog 2: Expense ADD/EDIT form Modal */}
       {showExpenseModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 text-right no-print">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-sm border shadow-2xl relative">
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 text-right no-print">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-sm border shadow-xl relative max-h-[90vh] overflow-y-auto scrollbar-none">
             <button
               onClick={() => setShowExpenseModal(false)}
-              className="absolute top-4 left-4 p-1.5 bg-slate-50 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-gray-700 cursor-pointer"
+              className="absolute top-4 left-4 p-1.5 bg-slate-50 hover:bg-slate-100 rounded-lg text-[#222] hover:text-gray-700 cursor-pointer"
             >
               <X size={15} />
             </button>
@@ -1130,25 +1130,25 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
             </h3>
 
             {expenseError && (
-              <p className="bg-rose-50 text-rose-700 border p-2.5 rounded-xl text-[10px] font-bold mb-3">{expenseError}</p>
+              <p className="bg-red-50 text-red-700 border p-2.5 rounded-xl text-[10px] font-bold mb-3">{expenseError}</p>
             )}
 
             <form onSubmit={handleSaveExpense} className="space-y-4 text-xs font-semibold">
               <div>
-                <label className="block text-slate-600 mb-1">اسم بند المصروف بالتفصيل</label>
+                <label className="block text-slate-800 font-extrabold mb-1">اسم بند المصروف بالتفصيل</label>
                 <input
                   type="text"
                   required
                   value={expenseForm.title}
                   onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
                   placeholder="مثال: بناء منصة تداول خشبية أو صيانة لابتوب"
-                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right"
+                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right text-slate-900 font-bold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 mb-1">المبلغ (ج.م)</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">المبلغ (ج.م)</label>
                   <input
                     type="number"
                     required
@@ -1157,15 +1157,15 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                     value={expenseForm.amount || ""}
                     onChange={(e) => setExpenseForm({ ...expenseForm, amount: parseFloat(e.target.value) || 0 })}
                     placeholder="0.00"
-                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-bold text-rose-600"
+                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-bold text-red-600"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">فئة ومجال التكلفة</label>
+                  <label className="block text-slate-800 font-extrabold mb-1">فئة ومجال التكلفة</label>
                   <select
                     value={expenseForm.category}
                     onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
-                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-bold cursor-pointer"
+                    className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right font-bold cursor-pointer text-slate-900"
                   >
                     <option value="صيانة">صيانة عامة</option>
                     <option value="شراء جهاز">شراء أجهزة وتوصيلات</option>
@@ -1179,24 +1179,24 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
               </div>
 
               <div>
-                <label className="block text-slate-100 mb-1">تاريخ الإنفاق الفعلي</label>
+                <label className="block text-slate-800 font-extrabold mb-1">تاريخ الإنفاق الفعلي</label>
                 <input
                   type="date"
                   required
                   value={expenseForm.date}
                   onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
-                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right"
+                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right text-slate-900 font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-600 mb-1">ملاحظات وشهود المعاملة</label>
+                <label className="block text-slate-800 font-extrabold mb-1">ملاحظات وشهود المعاملة</label>
                 <textarea
                   value={expenseForm.notes}
                   onChange={(e) => setExpenseForm({ ...expenseForm, notes: e.target.value })}
                   placeholder="المحل التجاري واسم المهندس أو الفني القائم بالعمل..."
                   rows={2}
-                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right"
+                  className="w-full bg-slate-50 border rounded-xl py-2 px-3 text-right text-slate-900 font-semibold"
                 />
               </div>
 
@@ -1213,8 +1213,8 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
       {/* dialog 3: Advanced Thermal 80mm Multi-purpose Receipt Preview */}
       {showPrintModal && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-4 z-50 overflow-y-auto no-print">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-sm border shadow-2xl relative">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 overflow-y-auto no-print">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-sm border shadow-xl relative max-h-[90vh] overflow-y-auto scrollbar-none flex flex-col">
             <button
               onClick={() => {
                 setShowPrintModal(false);
@@ -1226,7 +1226,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
             </button>
 
             <h3 className="text-xs font-black text-slate-900 text-center mb-1">معاينة التقرير الحراري للورق (80mm)</h3>
-            <p className="text-[9px] text-gray-400 text-center mb-4 leading-relaxed font-semibold">توليد تلقائي فوري وتصدير صورة حرة بجودة مثلى لخادم المحاسبة</p>
+            <p className="text-[9px] text-[#222] text-center mb-4 leading-relaxed font-black">توليد تلقائي فوري وتصدير صورة حرة بجودة مثلى لخادم المحاسبة</p>
 
             {/* Simulated scrollable 80mm space to enable exact screenshot creation */}
             <div className="max-h-[360px] overflow-y-auto border border-dashed rounded-2xl p-2 bg-slate-50 flex justify-center">
@@ -1239,7 +1239,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                 <div className="text-center space-y-0.5 border-b border-dashed pb-3">
                   <h4 className="font-extrabold text-[11px]">{localStorage.getItem("supermarket_market_name") || "سوبرماركت المدينة المضيئة"}</h4>
                   <p className="text-[8px] text-gray-500">تقرير محاسبي وتدقيق شركاء مبسط</p>
-                  <p className="text-[8px] text-slate-400">النطاق: من {startDate} إلى {endDate}</p>
+                  <p className="text-[8px] text-[#222] font-semibold">النطاق: من {startDate} إلى {endDate}</p>
                   <p className="text-[8px] text-slate-500 font-bold">تاريخ الطباعة: {new Date().toLocaleString("ar-EG")}</p>
                 </div>
 
@@ -1250,10 +1250,10 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                       <p className="font-bold text-[9px] text-slate-800 text-center mb-1">موازنة ميزانية المجمع والمبيعات</p>
                       <div className="flex justify-between"><span>إجمالي فواتير الصادرات:</span> <span>{totalSales.toFixed(2)} ج.م</span></div>
                       <div className="flex justify-between"><span>تكلفة المبيعات في المخازن:</span> <span>{totalCostOfSales.toFixed(2)} ج.م</span></div>
-                      <div className="flex justify-between font-bold"><span>مكسب تداول الكاشير:</span> <span>{(totalSales - totalCostOfSales).toFixed(2)} ج.م</span></div>
-                      <div className="flex justify-between text-rose-600"><span>المصروفات التشغيلية المخصومة:</span> <span>-{totalExpensesSum.toFixed(2)} ج.م</span></div>
+                      <div className="flex justify-between font-bold text-[#739e73]"><span>مكسب تداول الكاشير:</span> <span>{(totalSales - totalCostOfSales).toFixed(2)} ج.م</span></div>
+                      <div className="flex justify-between text-[#b07070]"><span>المصروفات التشغيلية المخصومة:</span> <span>-{totalExpensesSum.toFixed(2)} ج.م</span></div>
                       <div className="border-t border-dashed my-1"></div>
-                      <div className="flex justify-between font-black text-[10px]"><span>صافي ربح المجمع الفعلي:</span> <span>{netProfit.toFixed(2)} ج.م</span></div>
+                      <div className={`flex justify-between font-black text-[10px] ${netProfit >= 0 ? "text-[#739e73]" : "text-[#b07070]"}`}><span>صافي ربح المجمع الفعلي:</span> <span>{netProfit.toFixed(2)} ج.م</span></div>
                     </div>
 
                     {/* Expenses breakdown */}
@@ -1279,16 +1279,16 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                               <span>شريك / {p.name}:</span>
                               <span>{p.finalPayout.toFixed(2)} ج.م</span>
                             </div>
-                            <div className="flex justify-between text-[7px] text-gray-400 pr-1">
+                            <div className="flex justify-between text-[7px] text-[#222] font-semibold pr-1">
                               <span>حصة الأرباح ({p.fixed_profit_percentage}%):</span>
                               <span>{p.netProfitShare.toFixed(2)} ج.م</span>
                             </div>
-                            <div className="flex justify-between text-[7px] text-gray-400 pr-1">
+                            <div className="flex justify-between text-[7px] text-[#222] font-semibold pr-1">
                               <span>دعم المشتريات ({p.purchase_percentage}%):</span>
-                              <span>{p.purchaseShare.toFixed(2)} ج.م</span>
+                              <span>{p.purchaseShare.toFixed(2)} ج.m</span>
                             </div>
                             {p.cashierDeductionShare > 0 && (
-                              <div className="flex justify-between text-[7px] text-red-500 pr-1">
+                              <div className="flex justify-between text-[7px] text-[#b07070] pr-1">
                                 <span>صيانة عمولة الكاشير:</span>
                                 <span>-{p.cashierDeductionShare.toFixed(2)} ج.م</span>
                               </div>
@@ -1305,7 +1305,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                           <span>إجمالي مكافأة الكاشير ({cashierCommPercent}%):</span>
                           <span>{cashierCommissionAmount.toFixed(2)} ج.م</span>
                         </div>
-                        <div className="text-[7px] text-gray-400">مقسمة على الشركاء المشاركين بالتكلفة بالتناسب المعتمد.</div>
+                        <div className="text-[7px] text-[#222] font-semibold">مقسمة على الشركاء المشاركين بالتكلفة بالتناسب المعتمد.</div>
                       </div>
                     )}
                   </>
@@ -1334,7 +1334,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                               <span>{sp.purchaseShare.toFixed(2)} ج.م</span>
                             </div>
                             {sp.cashierDeductionShare > 0 && (
-                              <div className="flex justify-between text-red-500 font-bold">
+                              <div className="flex justify-between text-[#b07070] font-bold">
                                 <span>3. مساهمة تأمين الكاشير:</span>
                                 <span>-{sp.cashierDeductionShare.toFixed(2)} ج.م</span>
                               </div>
@@ -1348,7 +1348,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
 
                           <div className="border-t border-dashed pt-3 text-center space-y-1">
                             <div className="h-10 border border-slate-300 w-36 mx-auto rounded"></div>
-                            <p className="text-[7px] text-slate-400">توقيع المندوب المالي / الشريك</p>
+                            <p className="text-[7px] text-[#222] font-semibold">توقيع المندوب المالي / الشريك</p>
                           </div>
                         </div>
                       );
@@ -1356,7 +1356,7 @@ export default function Reports({ currentUser }: ReportsProps = {}) {
                   </>
                 )}
 
-                <div className="text-center pt-2.5 border-t border-dashed text-[7px] text-gray-400">
+                <div className="text-center pt-2.5 border-t border-dashed text-[7px] text-[#222] font-semibold">
                   <p>الحسابات معتمدة ومطابقة لدفاتر التدقيق المالي</p>
                   <p>تصدير ذكي من Supermarket POS</p>
                 </div>

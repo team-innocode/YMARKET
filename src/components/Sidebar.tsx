@@ -12,7 +12,9 @@ import {
   Sparkles,
   Store,
   Settings,
-  ClipboardCheck
+  ClipboardCheck,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { User } from "../types";
 
@@ -32,6 +34,7 @@ export default function Sidebar({
   if (!currentUser) return null;
 
   const [marketName, setMarketName] = useState(() => localStorage.getItem("supermarket_market_name") || "سوبرماركت المدينة المنورة");
+  const [showAllTabs, setShowAllTabs] = useState(false);
 
   useEffect(() => {
     fetch("/api/settings")
@@ -66,24 +69,31 @@ export default function Sidebar({
     return currentUser.permissions.includes(tab.permission);
   });
 
+  const VISIBLE_TABS_COUNT = 5;
+  const visibleTabs = showAllTabs ? allowedTabs.slice(VISIBLE_TABS_COUNT) : allowedTabs.slice(0, VISIBLE_TABS_COUNT);
+  const hasMoreTabs = allowedTabs.length > VISIBLE_TABS_COUNT;
+
   return (
-    <div className="flex flex-col h-full bg-white border-l border-slate-200 shadow-sm select-none" id="sidebar-container">
+    <div className="flex flex-col h-full bg-white md:bg-white/90 md:backdrop-blur-2xl rounded-3xl md:rounded-[2.5rem] shadow-2xl md:shadow-[0_10px_40px_-10px_rgba(0,0,0,0.08)] border-[4px] border-[#222] select-none overflow-hidden relative" id="sidebar-container">
+      {/* Decorative gradient blur background */}
+      <div className="absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-slate-50/80 to-transparent pointer-events-none -z-10 hidden md:block"></div>
+      
       {/* App Branding Capsule matching Professional Polish design HTML */}
-      <div className="p-6 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0" id="sidebar-brand">
-        <div className="text-right">
-          <h1 className="text-lg font-black text-slate-950 tracking-tight">YMARKET</h1>
-          <p className="text-[10px] text-slate-500 font-medium mt-0.5">{marketName}</p>
+      <div className="p-6 md:p-8 border-b border-slate-100/50 flex items-center justify-between gap-3 shrink-0 relative z-10" id="sidebar-brand">
+        <div className="text-right flex-1">
+          <h1 className="text-2xl font-black text-slate-900 tracking-tighter">YMARKET</h1>
+          <p className="text-[10px] text-slate-500 font-bold mt-1 uppercase tracking-widest max-w-[120px] truncate">{marketName}</p>
         </div>
-        <div className="w-10 h-10 bg-slate-950 rounded-xl flex items-center justify-center text-white shadow-lg shadow-slate-200 shrink-0">
-          <Store size={22} className="text-slate-100" />
+        <div className="w-12 h-12 bg-gradient-to-br from-slate-800 to-slate-950 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-slate-900/20 shrink-0 transform transition-transform hover:scale-105">
+          <Store size={22} strokeWidth={2} className="text-white" />
         </div>
       </div>
 
       {/* Navigation Links List */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto" id="sidebar-navigation">
-        <p className="text-[10px] font-bold text-slate-400 px-3 uppercase tracking-wider text-right mb-3">القائمة الرئيسية</p>
-        <div className="space-y-1">
-          {allowedTabs.map((tab) => {
+      <nav className="flex-1 p-4 md:p-5 flex flex-col gap-1 overflow-y-auto relative z-10 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" id="sidebar-navigation">
+        <p className="text-[10px] font-bold text-slate-400 px-4 uppercase tracking-widest text-right mb-3 mt-1">القائمة</p>
+        <div className="space-y-1.5 flex-1">
+          {visibleTabs.map((tab) => {
             const IconComponent = tab.icon;
             const isActive = activeTab === tab.id;
 
@@ -92,44 +102,58 @@ export default function Sidebar({
                 key={tab.id}
                 id={`sidebar-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium ${
+                className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl transition-all duration-300 text-sm font-bold border-2 ${
                   isActive
-                    ? "bg-slate-950 text-white font-semibold shadow-md shadow-slate-950/20"
-                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-md shadow-slate-900/10 border-slate-900 translate-x-[-4px]"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 border-transparent hover:border-slate-100"
                 }`}
                 style={{ direction: "rtl" }}
               >
-                <IconComponent size={18} className={`${isActive ? "text-white" : "text-slate-400"}`} />
-                <span className="flex-1 text-right">{tab.label}</span>
+                <IconComponent size={20} strokeWidth={isActive ? 2.5 : 2} className={`${isActive ? "text-white" : "text-slate-400"} transition-colors`} />
+                <span className="flex-1 text-right tracking-tight">{tab.label}</span>
+                {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></div>}
               </button>
             );
           })}
+          
+          {hasMoreTabs && (
+             <button
+               onClick={() => setShowAllTabs(!showAllTabs)}
+               className="w-full flex items-center justify-center gap-2 px-4 py-3 mt-2 rounded-2xl transition-all duration-300 text-xs font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-800 border-2 border-dashed border-slate-200"
+             >
+               {showAllTabs ? (
+                 <>
+                   <span>الرجوع للقائمة السابقة</span>
+                   <ChevronUp size={16} strokeWidth={2} />
+                 </>
+               ) : (
+                 <>
+                   <span>طائفة أخرى من القائمة</span>
+                   <ChevronDown size={16} strokeWidth={2} />
+                 </>
+               )}
+             </button>
+          )}
         </div>
-
-        {/* Logout Button */}
-        <button
-          id="btn-logout"
-          onClick={onLogout}
-          className="w-full flex items-center gap-3 px-4 py-3 mt-4 rounded-xl transition-all duration-200 text-sm font-medium text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100"
-          style={{ direction: "rtl" }}
-        >
-          <LogOut size={18} className="text-red-500" />
-          <span className="flex-1 text-right">تسجيل الخروج</span>
-        </button>
       </nav>
 
       {/* Modern User Block at bottom */}
-      <div className="p-4 border-t border-slate-100 mt-auto shrink-0" id="sidebar-user-card">
-        <div className="bg-slate-900 rounded-2xl p-4 text-white flex items-center justify-between gap-3">
+      <div className="p-4 md:p-5 border-t border-slate-100/50 mt-auto shrink-0 relative z-10 bg-white/50 backdrop-blur-md" id="sidebar-user-card">
+        <div className="bg-white border border-slate-100 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-sm hover:shadow-md transition-shadow">
           <div className="text-right overflow-hidden flex-1">
-            <p className="text-sm font-semibold truncate text-slate-100">{currentUser.name}</p>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {currentUser.role === "admin" ? "مدير النظام" : currentUser.role === "cashier" ? "كاشير الفرع" : "أمين المخازن"}
+            <p className="text-sm font-extrabold truncate text-slate-800 tracking-tight">{currentUser.name}</p>
+            <p className="text-[10px] text-slate-500 mt-0.5 font-bold uppercase tracking-widest">
+              {currentUser.role === "admin" ? "مدير النظام" : currentUser.role === "cashier" ? "كاشير" : "أمين مخزن"}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-full bg-slate-700/80 border border-slate-600 flex items-center justify-center font-bold text-slate-200 shrink-0">
-            {currentUser.name ? currentUser.name[0] : "م"}
-          </div>
+          
+          <button
+            onClick={onLogout}
+            title="تسجيل الخروج"
+            className="w-11 h-11 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 shadow-inner flex items-center justify-center text-slate-700 hover:text-slate-900 shrink-0 transition-colors cursor-pointer group"
+          >
+            <LogOut size={18} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
+          </button>
         </div>
       </div>
     </div>

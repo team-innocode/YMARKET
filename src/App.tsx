@@ -12,10 +12,12 @@ import UsersManagement from "./components/Users";
 import Logs from "./components/Logs";
 import Settings from "./components/Settings";
 import InventoryAudit from "./components/InventoryAudit";
+import { Menu } from "lucide-react";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Load user session on startup if saved locally
   useEffect(() => {
@@ -91,63 +93,59 @@ export default function App() {
 
   return (
     <div
-      className="flex h-screen bg-slate-50 text-slate-800 overflow-hidden font-sans select-none "
+      className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans select-none"
       id="app-container"
       style={{ direction: "rtl" }}
     >
-      {/* Right Column: Stunning Sidebar panel (matching Arabic RTL direction perfectly) */}
-      <div className="w-64 h-full shrink-0 border-l border-slate-200 hidden md:block" id="app-sidebar-panel">
+      {/* Mobile Menu Overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/40 z-40 md:hidden backdrop-blur-sm transition-opacity" 
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar Panel - Responsive */}
+      <div 
+        className={`fixed inset-y-0 right-0 z-50 w-full sm:w-[85%] max-w-[340px] md:w-64 lg:w-[320px] md:relative transform transition-transform duration-300 ease-in-out md:translate-x-0 ${isMobileMenuOpen ? "translate-x-0" : "translate-x-full"} md:flex flex-col shrink-0 p-4 sm:p-5 md:p-6`} 
+        id="app-sidebar-panel"
+      >
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
             setActiveTab(tab);
+            setIsMobileMenuOpen(false); // Auto close mobile menu after selection
           }}
           currentUser={currentUser}
           onLogout={handleLogout}
         />
       </div>
 
-      {/* Main Left Columns: Dynamic Content and Active view templates */}
+      {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50" id="app-main-viewport">
-        {/* Mobile top utility bar */}
-        <div className="bg-white p-4 border-b border-gray-150 flex md:hidden justify-between items-center shrink-0 no-print" id="mobile-header">
-          <div className="text-right">
-            <h1 className="text-xs font-black text-slate-100">YMARKET</h1>
-            <p className="text-[10px] text-gray-400">الوصول المحمول السريع</p>
-          </div>
-
-          <div className="flex gap-2">
-            {/* Quick selectors row */}
-            <select
-              id="mobile-tab-router"
-              value={activeTab}
-              onChange={(e) => setActiveTab(e.target.value)}
-              className="bg-slate-50 border border-slate-100 text-[11px] font-bold py-1 px-2.5 rounded-lg"
+        
+        {/* Mobile Header */}
+        <div className="bg-white px-4 py-3 md:hidden flex justify-between items-center border-b border-slate-200 shrink-0 shadow-sm z-30" id="mobile-header">
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors border border-transparent shadow-sm"
             >
-              <option value="dashboard">لوحة التحكم</option>
-              {currentUser.role !== "storekeeper" && <option value="sales">فاتورة المبيعات</option>}
-              {currentUser.role !== "cashier" && <option value="purchases">فاتورة المشتريات</option>}
-              {currentUser.role !== "cashier" && <option value="items">الأصناف والمستودع</option>}
-              {currentUser.role !== "cashier" && <option value="inventory_audit">جرد المخزن الكلي</option>}
-              {currentUser.role !== "cashier" && <option value="suppliers">الموردين</option>}
-              {(currentUser.role === "admin" || currentUser.permissions.includes("reports")) && <option value="reports">التقارير</option>}
-              {currentUser.role === "admin" && <option value="users">المستخدمين</option>}
-              {(currentUser.role === "admin" || currentUser.permissions.includes("reports")) && <option value="logs">سجل العمليات</option>}
-              {currentUser.role === "admin" && <option value="settings">إعدادات المتجر</option>}
-            </select>
-
-            <button
-              id="mobile-logout-button"
-              onClick={handleLogout}
-              className="text-xs font-bold text-red-600 bg-red-50 p-1.5 rounded-lg cursor-pointer"
-            >
-              خروج
+              <Menu size={20} strokeWidth={2} />
             </button>
+            <div className="text-right">
+              <h1 className="text-sm font-bold text-slate-900 tracking-tight">YMARKET</h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 rounded-full bg-slate-900 text-white flex justify-center items-center font-bold text-xs shadow-sm">
+              {currentUser.name ? currentUser.name[0] : "م"}
+            </span>
           </div>
         </div>
 
-        {/* Dynamic active subview */}
-        <div className="flex-1 min-h-0 overflow-hidden flex flex-col" id="app-viewport-inner">
+        {/* Dynamic Target View */}
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col w-full relative" id="app-viewport-inner">
           {renderActiveView()}
         </div>
       </div>

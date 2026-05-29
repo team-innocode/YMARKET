@@ -122,15 +122,15 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
   );
 
   return (
-    <div className="flex-1 p-6 overflow-y-auto space-y-6 font-sans select-none" id="suppliers-view" style={{ direction: "rtl" }}>
+    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none scrollbar-none" id="suppliers-view" style={{ direction: "rtl" }}>
       {/* Header section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-gray-100 shadow-sm">
         <div className="text-right">
           <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
             <Truck className="text-slate-950" />
             <span>إدارة الموردين والشركات</span>
           </h2>
-          <p className="text-xs text-gray-400 mt-1">تسجيل وتعديل بيانات شركات الجملة ومصانع الأغذية ومتابعة قنوات الاتصال</p>
+          <p className="text-xs text-slate-900 font-extrabold mt-1">تسجيل وتعديل بيانات شركات الجملة ومصانع الأغذية ومتابعة قنوات الاتصال</p>
         </div>
 
         {(currentUser?.role === "admin" || currentUser?.role === "storekeeper") && (
@@ -171,7 +171,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
             placeholder="ابحث عن مورد باسم الشركة أو برقم الهاتف الرئيسي..."
             className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-slate-950/20 focus:border-slate-950 transition-all font-semibold"
           />
-          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-gray-400">
+          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
             <Search size={16} />
           </div>
         </div>
@@ -179,13 +179,13 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
 
       {/* Display List Cards grid layout */}
       {loading ? (
-        <div className="p-12 text-center text-gray-400">تحميل حركة شركاء الإمداد...</div>
+        <div className="p-12 text-center text-[#222] font-semibold animate-pulse">تحميل حركة شركاء الإمداد...</div>
       ) : filteredSuppliers.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="suppliers-grid">
           {filteredSuppliers.map((sup) => (
             <div
               key={sup.id}
-              className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              className="bg-white rounded-3xl p-5 md:p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
               id={`supplier-card-${sup.id}`}
             >
               <div className="absolute top-0 left-0 w-20 h-20 bg-slate-100 rounded-full -translate-x-10 -translate-y-10 -z-10"></div>
@@ -206,7 +206,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
                     <button
                       id={`btn-delete-supplier-${sup.id}`}
                       onClick={() => handleDelete(sup.id!)}
-                      className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-all cursor-pointer"
+                      className="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/40 rounded-lg transition-all cursor-pointer"
                       title="حذف المورد"
                     >
                       <Trash2 size={13} />
@@ -219,15 +219,15 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
               <div className="text-right space-y-2">
                 <h4 className="font-extrabold text-sm text-gray-800 tracking-tight leading-relaxed">{sup.name}</h4>
                 
-                <div className="flex items-center gap-2 text-xs text-gray-500 mt-1 md:mt-2 justify-end">
+                <div className="flex items-center gap-2 text-xs text-slate-850 mt-1 md:mt-2 justify-end font-bold">
                   <span className="font-bold font-mono">{sup.phone}</span>
-                  <Smartphone size={12} className="text-gray-400" />
+                  <Smartphone size={12} className="text-slate-800" />
                 </div>
 
                 {sup.address && (
-                  <div className="flex items-center gap-2 text-xs text-gray-500 justify-end">
+                  <div className="flex items-center gap-2 text-xs text-slate-850 justify-end font-bold">
                     <span className="truncate max-w-[200px]">{sup.address}</span>
-                    <MapPin size={12} className="text-gray-400" />
+                    <MapPin size={12} className="text-slate-800" />
                   </div>
                 )}
               </div>
@@ -235,8 +235,8 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
           ))}
         </div>
       ) : (
-        <div className="bg-white p-12 text-center text-gray-400 rounded-3xl border border-gray-100">
-          <Truck size={36} className="mx-auto mb-2 text-gray-300" />
+        <div className="bg-white p-12 text-center text-[#222] rounded-3xl border border-gray-100 font-bold">
+          <Truck size={36} className="mx-auto mb-2 text-[#222]" />
           <p className="text-xs">لا يوجد موردين مسجلين متوافقين حالياً.</p>
         </div>
       )}
@@ -248,7 +248,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
             <button
               id="btn-close-supplier-modal"
               onClick={() => setShowModal(false)}
-              className="absolute top-4 left-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-gray-400 hover:text-gray-600 transition-all cursor-pointer"
+              className="absolute top-4 left-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-slate-800 hover:text-black transition-all cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -265,7 +265,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
 
             <form onSubmit={handleSubmit} className="space-y-4 text-right">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">اسم المورد / الشركة</label>
+                <label className="block text-xs font-extrabold text-slate-800 mb-1">اسم المورد / الشركة</label>
                 <input
                   id="modal-supplier-name"
                   type="text"
@@ -278,7 +278,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">رقم الهاتف</label>
+                <label className="block text-xs font-extrabold text-slate-800 mb-1">رقم الهاتف</label>
                 <input
                   id="modal-supplier-phone"
                   type="tel"
@@ -291,7 +291,7 @@ export default function Suppliers({ currentUser }: SuppliersProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">العنوان بالتفصيل</label>
+                <label className="block text-xs font-extrabold text-slate-800 mb-1">العنوان بالتفصيل</label>
                 <textarea
                   id="modal-supplier-address"
                   value={address}
