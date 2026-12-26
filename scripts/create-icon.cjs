@@ -14,14 +14,14 @@ for (let y = 0; y < size; y++) {
   for (let x = 0; x < size; x++) {
     const dx = x - 128, dy = y - 128;
     const radius = Math.sqrt(dx * dx + dy * dy);
-    if (radius <= 118) setPixel(x, y, 24, 42, 56);
+    if (radius <= 118) setPixel(x, y, 34, 34, 34);
     else setPixel(x, y, 0, 0, 0, 0);
   }
 }
 
 // عربة تسوق واضحة، حتى تظهر هوية المتجر في الاختصارات وملف التثبيت.
-const orange = [238, 185, 74];
-const green = [111, 190, 132];
+const orange = [195, 198, 187];
+const green = [178, 183, 175];
 const line = (x1, y1, x2, y2, width, color) => {
   const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
   for (let i = 0; i <= steps; i++) {
