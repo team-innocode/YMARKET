@@ -9,6 +9,7 @@ Menu.setApplicationMenu(null);
 let localServer;
 let mainWindow;
 let isQuitting = false;
+let serverLogHandle;
 
 function getBackupDirectory() {
   for (const drive of ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]) {
@@ -20,6 +21,10 @@ function getBackupDirectory() {
 
 function startLocalServer() {
   const dataDir = path.join(app.getPath("userData"), "data");
+  const logsDir = path.join(app.getPath("userData"), "logs");
+  fs.mkdirSync(logsDir, { recursive: true });
+  if (serverLogHandle) fs.closeSync(serverLogHandle);
+  serverLogHandle = fs.openSync(path.join(logsDir, "server-startup.log"), "a");
   const packagedRoot = path.join(__dirname, "..");
   const updateRoot = path.join(dataDir, "updates", "active");
   const runtimeRoot = fs.existsSync(path.join(updateRoot, "dist", "server.cjs")) ? updateRoot : packagedRoot;
@@ -38,8 +43,9 @@ function startLocalServer() {
       YMARKET_BUILDER_DIR: path.join(process.resourcesPath, "builder"),
     },
     windowsHide: true,
-    stdio: "ignore",
+    stdio: ["ignore", serverLogHandle, serverLogHandle],
   });
+  fs.appendFileSync(path.join(logsDir, "server-startup.log"), `\n[${new Date().toISOString()}] تشغيل محرك YMARKET\n`);
   localServer.on("exit", () => {
     if (isQuitting) return;
     setTimeout(async () => {
@@ -52,18 +58,25 @@ function startLocalServer() {
   });
 }
 
-function waitForLocalServer() {
+function waitForLocalServer(timeoutMs = 60_000) {
   return new Promise((resolve) => {
+    const startedAt = Date.now();
     const check = () => {
+      if (Date.now() - startedAt > timeoutMs) return resolve(false);
       const request = http.get("http://127.0.0.1:3000/api/settings", (response) => {
         response.resume();
-        if (response.statusCode && response.statusCode < 500) resolve();
+        if (response.statusCode && response.statusCode < 500) resolve(true);
         else setTimeout(check, 150);
       });
       request.on("error", () => setTimeout(check, 150));
     };
     check();
   });
+}
+
+function showStartupMessage(title, message) {
+  const html = `<!doctype html><html dir="rtl"><meta charset="utf-8"><style>body{margin:0;background:#b2b7af;color:#222;font-family:Segoe UI,Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}.box{width:620px;background:#c3c6bb;border:1px solid #222;padding:32px;box-sizing:border-box}.title{font-size:22px;font-weight:800;margin-bottom:16px}.message{font-size:14px;line-height:1.8;white-space:pre-wrap}</style><div class="box"><div class="title">${title}</div><div class="message">${message}</div></div></html>`;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
 
 function createWindow() {
@@ -88,9 +101,20 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  showStartupMessage("YMARKET", "جاري تشغيل النظام المحلي وتجهيز البيانات...\nقد يستغرق التشغيل الأول وقتًا قصيرًا.");
+  if (!mainWindow) {
+    const iconPath = path.join(__dirname, "..", "assets", "icon.png");
+    mainWindow = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 700, backgroundColor: "#f4f5f0", icon: iconPath, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, devTools: false } });
+    showStartupMessage("YMARKET", "جاري تشغيل النظام المحلي وتجهيز البيانات...\nقد يستغرق التشغيل الأول وقتًا قصيرًا.");
+  }
   startLocalServer();
-  await waitForLocalServer();
-  createWindow();
+  const ready = await waitForLocalServer();
+  if (ready) {
+    const developerLaunch = process.argv.includes("--developer") ? "?developer=1" : "";
+    mainWindow.loadURL(`http://127.0.0.1:3000/${developerLaunch}`);
+  } else {
+    showStartupMessage("تعذر تشغيل YMARKET", "محرك النظام المحلي لم يستجب خلال دقيقة.\n\nأعد تشغيل التطبيق مرة أخرى. لو استمرت المشكلة، أرسل ملف السجل الموجود في:\n" + path.join(app.getPath("userData"), "logs", "server-startup.log"));
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
