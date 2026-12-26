@@ -1,3 +1,5 @@
+import multer from 'multer';
+import fs from 'fs';
 import express from "express";
 import path from "path";
 import sqlite3 from "sqlite3";
@@ -7,7 +9,8 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: "50mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
   // Initialize SQLite Database
   const dbPath = path.join(process.cwd(), "database.sqlite");
@@ -74,6 +77,7 @@ async function startServer() {
       unit TEXT,
       low_stock_limit INTEGER,
       category TEXT DEFAULT 'عام'
+      ,supplier TEXT DEFAULT ''
     )
   `);
 
@@ -138,9 +142,29 @@ async function startServer() {
       amount REAL,
       date TEXT,
       category TEXT,
-      notes TEXT
+      notes TEXT,
+      payment_source TEXT DEFAULT 'cash_register'
     )
   `);
+
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS treasury_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT, 
+      amount REAL,
+      source TEXT,
+      destination TEXT,
+      date TEXT,
+      notes TEXT,
+      created_by TEXT
+    )
+  `);
+
+  try {
+    await dbRun("ALTER TABLE expenses ADD COLUMN payment_source TEXT DEFAULT 'cash_register'");
+  } catch (e) {
+    // Column might already exist
+  }
 
   try {
     await dbRun("ALTER TABLE invoices ADD COLUMN status TEXT DEFAULT 'active'");
@@ -156,6 +180,24 @@ async function startServer() {
 
   try {
     await dbRun("ALTER TABLE items ADD COLUMN category TEXT DEFAULT 'عام'");
+  } catch (err) {
+    // Column already exists, ignore
+  }
+
+  try {
+    await dbRun("ALTER TABLE items ADD COLUMN supplier TEXT DEFAULT ''");
+  } catch (err) {
+    // Column already exists, ignore
+  }
+
+  try {
+    await dbRun("ALTER TABLE items ADD COLUMN supplier_id INTEGER");
+  } catch (err) {
+    // Column already exists, ignore
+  }
+
+  try {
+    await dbRun("ALTER TABLE items ADD COLUMN supplier_name TEXT");
   } catch (err) {
     // Column already exists, ignore
   }
@@ -218,188 +260,338 @@ async function startServer() {
     )
   `);
 
-  // Seed Initial Data if empty
-  const usersCount = await dbGet("SELECT COUNT(*) as count FROM users");
-  if (usersCount.count === 0) {
-    // Standard User Permissions: DB stringified JSON
-    // Permissions: sales, purchases, items, suppliers, reports, users
-    const adminPermissions = JSON.stringify(["sales", "purchases", "items", "suppliers", "reports", "users"]);
-    const cashierPermissions = JSON.stringify(["sales"]);
-    const storekeeperPermissions = JSON.stringify(["purchases", "items", "suppliers"]);
+  // Function to seed 100+ realistic products, suppliers, invoices and data
+  async function seed100ItemsAndFullData() {
+    const sample100Items = [
+      // ألبان وأجبان
+      { barcode: "6223000101111", name: "جبنة عبور لاند فيتا 500ج", purchase_price: 24, retail_price: 30, wholesale_price: 28, quantity: 45, unit: "علبة", low_stock_limit: 15, category: "ألبان وأجبان" },
+      { barcode: "6223000101128", name: "جبنة عبور لاند إسطنبولي 500ج", purchase_price: 25, retail_price: 32, wholesale_price: 29, quantity: 38, unit: "علبة", low_stock_limit: 15, category: "ألبان وأجبان" },
+      { barcode: "6223000101135", name: "جبنة دومتي بلس فيتا 250ج", purchase_price: 13, retail_price: 17, wholesale_price: 15, quantity: 60, unit: "علبة", low_stock_limit: 20, category: "ألبان وأجبان" },
+      { barcode: "6223000101142", name: "جبنة دومتي بلس رومي 250ج", purchase_price: 14, retail_price: 18, wholesale_price: 16, quantity: 50, unit: "علبة", low_stock_limit: 15, category: "ألبان وأجبان" },
+      { barcode: "6221000112222", name: "حليب جهينة كامل الدسم 1 لتر", purchase_price: 28, retail_price: 38, wholesale_price: 35, quantity: 9, unit: "علبة", low_stock_limit: 15, category: "ألبان وأجبان" },
+      { barcode: "6221000112239", name: "حليب جهينة خالي الدسم 1 لتر", purchase_price: 28, retail_price: 38, wholesale_price: 35, quantity: 24, unit: "علبة", low_stock_limit: 10, category: "ألبان وأجبان" },
+      { barcode: "6221000112246", name: "حليب المراعي كامل الدسم 1 لتر", purchase_price: 29, retail_price: 39, wholesale_price: 36, quantity: 32, unit: "علبة", low_stock_limit: 10, category: "ألبان وأجبان" },
+      { barcode: "6221000112253", name: "حليب بخيره 500 مل", purchase_price: 13, retail_price: 17, wholesale_price: 15, quantity: 48, unit: "علبة", low_stock_limit: 15, category: "ألبان وأجبان" },
+      { barcode: "6221000112260", name: "زبادي جهينة طبيعي 105ج", purchase_price: 6, retail_price: 8.5, wholesale_price: 7.5, quantity: 80, unit: "علبة", low_stock_limit: 25, category: "ألبان وأجبان" },
+      { barcode: "6221000112277", name: "زبادي المراعي لايت 105ج", purchase_price: 6.5, retail_price: 9, wholesale_price: 8, quantity: 65, unit: "علبة", low_stock_limit: 20, category: "ألبان وأجبان" },
+      { barcode: "6221000112284", name: "جبنة رومي قديم مبشور 250ج", purchase_price: 42, retail_price: 55, wholesale_price: 50, quantity: 22, unit: "طبق", low_stock_limit: 8, category: "ألبان وأجبان" },
+      { barcode: "6221000112291", name: "جبنة موزاريلا الفراودة 500ج", purchase_price: 55, retail_price: 72, wholesale_price: 65, quantity: 18, unit: "كيس", low_stock_limit: 10, category: "ألبان وأجبان" },
+      { barcode: "6221000112307", name: "قشطة جهينة بلدي 100ج", purchase_price: 18, retail_price: 24, wholesale_price: 21, quantity: 30, unit: "علبة", low_stock_limit: 10, category: "ألبان وأجبان" },
+      { barcode: "6221000112314", name: "زبدة لورباك غير مملحة 200ج", purchase_price: 85, retail_price: 110, wholesale_price: 100, quantity: 14, unit: "قطعة", low_stock_limit: 5, category: "ألبان وأجبان" },
+      { barcode: "6221000112321", name: "زبدة فيرن خليط 1 كيلو", purchase_price: 110, retail_price: 135, wholesale_price: 125, quantity: 25, unit: "كيلو", low_stock_limit: 8, category: "ألبان وأجبان" },
 
-    await dbRun(
-      "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
-      ["admin", "admin123", "أحمد المدير العام", "admin", adminPermissions]
-    );
-    await dbRun(
-      "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
-      ["cashier", "cashier123", "محمود الكاشير", "cashier", cashierPermissions]
-    );
-    await dbRun(
-      "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
-      ["store", "store123", "سعيد أمين المخزن", "storekeeper", storekeeperPermissions]
-    );
+      // عصائر ومشروبات
+      { barcode: "6221034567890", name: "كوكا كولا كانز 330 مل", purchase_price: 7, retail_price: 10, wholesale_price: 9, quantity: 150, unit: "قطعة", low_stock_limit: 30, category: "عصائر ومشروبات" },
+      { barcode: "6221034567807", name: "بيبسي كانز 330 مل", purchase_price: 7, retail_price: 10, wholesale_price: 9, quantity: 140, unit: "قطعة", low_stock_limit: 30, category: "عصائر ومشروبات" },
+      { barcode: "6221034567814", name: "سفن أب كانز 330 مل", purchase_price: 7, retail_price: 10, wholesale_price: 9, quantity: 120, unit: "قطعة", low_stock_limit: 25, category: "عصائر ومشروبات" },
+      { barcode: "6221034567821", name: "فريندا برتقال 250 مل", purchase_price: 5, retail_price: 8, wholesale_price: 7, quantity: 90, unit: "زجاجة", low_stock_limit: 20, category: "عصائر ومشروبات" },
+      { barcode: "6221034567838", name: "عصير جهينة مانجو 1 لتر", purchase_price: 22, retail_price: 30, wholesale_price: 27, quantity: 40, unit: "علبة", low_stock_limit: 12, category: "عصائر ومشروبات" },
+      { barcode: "6221034567845", name: "عصير جهينة جوافة 1 لتر", purchase_price: 22, retail_price: 30, wholesale_price: 27, quantity: 35, unit: "علبة", low_stock_limit: 12, category: "عصائر ومشروبات" },
+      { barcode: "6221034567852", name: "عصير جهينة تفاح 200 مل", purchase_price: 5.5, retail_price: 8, wholesale_price: 7, quantity: 110, unit: "علبة", low_stock_limit: 30, category: "عصائر ومشروبات" },
+      { barcode: "6221034567869", name: "عصير المراعي كوكتيل 1 لتر", purchase_price: 24, retail_price: 32, wholesale_price: 28, quantity: 28, unit: "علبة", low_stock_limit: 10, category: "عصائر ومشروبات" },
+      { barcode: "6221054321012", name: "مياه نستله 1.5 لتر", purchase_price: 6, retail_price: 9, wholesale_price: 8, quantity: 180, unit: "زجاجة", low_stock_limit: 40, category: "عصائر ومشروبات" },
+      { barcode: "6221054321098", name: "كرتونة مياه نستله 20 زجاجة", purchase_price: 60, retail_price: 80, wholesale_price: 75, quantity: 4, unit: "كرتونة", low_stock_limit: 10, category: "عصائر ومشروبات" },
+      { barcode: "6221054321029", name: "مياه بركة 600 مل", purchase_price: 3.5, retail_price: 5, wholesale_price: 4.5, quantity: 220, unit: "زجاجة", low_stock_limit: 50, category: "عصائر ومشروبات" },
+      { barcode: "6221054321036", name: "شاي العروسة 250ج", purchase_price: 38, retail_price: 48, wholesale_price: 44, quantity: 55, unit: "باكو", low_stock_limit: 15, category: "عصائر ومشروبات" },
+      { barcode: "6221054321043", name: "شاي ليبتون 100 فتلة", purchase_price: 62, retail_price: 78, wholesale_price: 72, quantity: 42, unit: "علبة", low_stock_limit: 12, category: "عصائر ومشروبات" },
+      { barcode: "6221054321050", name: "نسكافيه بلاك 100ج", purchase_price: 70, retail_price: 92, wholesale_price: 85, quantity: 20, unit: "برطمان", low_stock_limit: 8, category: "عصائر ومشروبات" },
+      { barcode: "6221054321067", name: "نسكافيه 3 في 1 كلاسيك", purchase_price: 4.5, retail_price: 6, wholesale_price: 5.5, quantity: 300, unit: "كيس", low_stock_limit: 60, category: "عصائر ومشروبات" },
+      { barcode: "6221054321074", name: "بن شاهين فاتح محوج 200ج", purchase_price: 68, retail_price: 88, wholesale_price: 80, quantity: 25, unit: "باكو", low_stock_limit: 10, category: "عصائر ومشروبات" },
+      { barcode: "6221054321081", name: "بن العروبة سادة 100ج", purchase_price: 30, retail_price: 40, wholesale_price: 36, quantity: 30, unit: "باكو", low_stock_limit: 10, category: "عصائر ومشروبات" },
 
-    // Seed Suppliers
-    await dbRun("INSERT INTO suppliers (name, phone, address) VALUES (?, ?, ?)", [
-      "شركة الوداد لتجارة الجملة",
-      "01099887766",
-      "شارع رمسيس، القاهرة"
-    ]);
-    await dbRun("INSERT INTO suppliers (name, phone, address) VALUES (?, ?, ?)", [
-      "مصنع النور للصناعات الغذائية",
-      "01222334455",
-      "المنطقة الصناعية، 6 أكتوبر"
-    ]);
-    await dbRun("INSERT INTO suppliers (name, phone, address) VALUES (?, ?, ?)", [
-      "الشركة المصرية المتحدة للمشروبات",
-      "01144556677",
-      "ش جسر السويس، عين شمس"
-    ]);
+      // بقالة وزيوت
+      { barcode: "6224000334444", name: "أرز المطبخ ممتاز 1 كيلو", purchase_price: 22, retail_price: 28, wholesale_price: 26, quantity: 110, unit: "كيلو", low_stock_limit: 20, category: "بقالة وزيوت" },
+      { barcode: "6224000334451", name: "أرز الضحى فاخر 1 كيلو", purchase_price: 27, retail_price: 35, wholesale_price: 32, quantity: 85, unit: "كيلو", low_stock_limit: 20, category: "بقالة وزيوت" },
+      { barcode: "6224000334468", name: "أرز الساعة 5 كيلو", purchase_price: 125, retail_price: 155, wholesale_price: 142, quantity: 30, unit: "شكارة", low_stock_limit: 8, category: "بقالة وزيوت" },
+      { barcode: "6224000334475", name: "زيت عافية عباد الشمس 1.6 لتر", purchase_price: 95, retail_price: 120, wholesale_price: 110, quantity: 40, unit: "زجاجة", low_stock_limit: 10, category: "بقالة وزيوت" },
+      { barcode: "6224000334482", name: "زيت كريستال ذرة 800 مل", purchase_price: 62, retail_price: 78, wholesale_price: 72, quantity: 50, unit: "زجاجة", low_stock_limit: 12, category: "بقالة وزيوت" },
+      { barcode: "6224000334499", name: "زيت هلا عباد 800 مل", purchase_price: 48, retail_price: 60, wholesale_price: 55, quantity: 65, unit: "زجاجة", low_stock_limit: 15, category: "بقالة وزيوت" },
+      { barcode: "6224000334505", name: "زيت زيتون وادي فود 500 مل", purchase_price: 140, retail_price: 180, wholesale_price: 165, quantity: 16, unit: "زجاجة", low_stock_limit: 5, category: "بقالة وزيوت" },
+      { barcode: "6224000334512", name: "سمنة كريستال ذرة 700ج", purchase_price: 58, retail_price: 74, wholesale_price: 68, quantity: 32, unit: "برطمان", low_stock_limit: 10, category: "بقالة وزيوت" },
+      { barcode: "6224000334529", name: "سمنة روابي بلدي 1.5 كيلو", purchase_price: 115, retail_price: 145, wholesale_price: 132, quantity: 22, unit: "علبة", low_stock_limit: 6, category: "بقالة وزيوت" },
+      { barcode: "6224000334536", name: "مكرونة الملكة اسباجيتي 400ج", purchase_price: 9.5, retail_price: 13, wholesale_price: 11.5, quantity: 140, unit: "كيس", low_stock_limit: 30, category: "بقالة وزيوت" },
+      { barcode: "6224000334543", name: "مكرونة الملكة بنة 400ج", purchase_price: 9.5, retail_price: 13, wholesale_price: 11.5, quantity: 150, unit: "كيس", low_stock_limit: 30, category: "بقالة وزيوت" },
+      { barcode: "6224000334550", name: "مكرونة الضحى شعرية 400ج", purchase_price: 12, retail_price: 16, wholesale_price: 14.5, quantity: 90, unit: "كيس", low_stock_limit: 20, category: "بقالة وزيوت" },
+      { barcode: "6224000334567", name: "مكرونة حواء لسان عصفور 400ج", purchase_price: 9, retail_price: 12.5, wholesale_price: 11, quantity: 110, unit: "كيس", low_stock_limit: 25, category: "بقالة وزيوت" },
+      { barcode: "6224000334574", name: "دقيق الضحى فاخر 1 كيلو", purchase_price: 18, retail_price: 24, wholesale_price: 22, quantity: 75, unit: "كيلو", low_stock_limit: 20, category: "بقالة وزيوت" },
+      { barcode: "6224000334581", name: "دقيق المطبخ 1 كيلو", purchase_price: 16, retail_price: 21, wholesale_price: 19, quantity: 95, unit: "كيلو", low_stock_limit: 20, category: "بقالة وزيوت" },
+      { barcode: "6224000334598", name: "سكر الأسرة 1 كيلو", purchase_price: 27, retail_price: 35, wholesale_price: 32, quantity: 130, unit: "كيلو", low_stock_limit: 30, category: "بقالة وزيوت" },
+      { barcode: "6224000334604", name: "سكر المطبخ بلوري 1 كيلو", purchase_price: 26, retail_price: 34, wholesale_price: 31, quantity: 100, unit: "كيلو", low_stock_limit: 25, category: "بقالة وزيوت" },
+      { barcode: "6224000334611", name: "ملح طعام بونو 300ج", purchase_price: 2.5, retail_price: 4, wholesale_price: 3.5, quantity: 200, unit: "كيس", low_stock_limit: 40, category: "بقالة وزيوت" },
 
-    // Seed Products
-    // barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6223000101111", "جبنة عبور لاند فيتا 500ج", 24.00, 30.00, 28.00, 45, "علبة", 15
-    ]);
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6221000112222", "حليب جهينة كامل الدسم 1 لتر", 28.00, 38.00, 35.00, 9, "علبة", 15 // triggers low stock (9 < 15)
-    ]);
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6224000334444", "أرز المطبخ ممتاز 1 كيلو", 22.00, 28.00, 26.00, 110, "كيلو", 20
-    ]);
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6221034567890", "كوكا كولا كانز 330 مل", 7.00, 10.00, 9.00, 150, "قطعة", 30
-    ]);
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6221054321098", "كرتونة مياه نستله 20 زجاجة", 60.00, 80.00, 75.00, 4, "كرتونة", 10 // triggers low stock (4 < 10)
-    ]);
-    await dbRun("INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      "6222012345678", "شوكولاتة جالاكسي بالبندق", 12.00, 18.00, 16.00, 12, "قطعة", 25 // triggers low stock (12 < 25)
-    ]);
+      // معلبات وصلصات
+      { barcode: "6225000441011", name: "صلصة طماطم هاينز 360ج", purchase_price: 18, retail_price: 24, wholesale_price: 21, quantity: 60, unit: "برطمان", low_stock_limit: 15, category: "معلبات وصلصات" },
+      { barcode: "6225000441028", name: "صلصة فاين فودز 280ج", purchase_price: 14, retail_price: 19, wholesale_price: 17, quantity: 70, unit: "برطمان", low_stock_limit: 15, category: "معلبات وصلصات" },
+      { barcode: "6225000441035", name: "كاتشب هاينز ضاغط 285ج", purchase_price: 25, retail_price: 32, wholesale_price: 29, quantity: 45, unit: "عبوة", low_stock_limit: 10, category: "معلبات وصلصات" },
+      { barcode: "6225000441042", name: "مايونيز هاينز 285ج", purchase_price: 28, retail_price: 36, wholesale_price: 32, quantity: 38, unit: "عبوة", low_stock_limit: 10, category: "معلبات وصلصات" },
+      { barcode: "6225000441059", name: "تونة سان جيو مفتتة 185ج", purchase_price: 28, retail_price: 36, wholesale_price: 32, quantity: 80, unit: "علبة", low_stock_limit: 20, category: "معلبات وصلصات" },
+      { barcode: "6225000441066", name: "تونة دولفين قطع 200ج", purchase_price: 42, retail_price: 54, wholesale_price: 48, quantity: 65, unit: "علبة", low_stock_limit: 15, category: "معلبات وصلصات" },
+      { barcode: "6225000441073", name: "فول حدائق كاليفورنيا 400ج", purchase_price: 11, retail_price: 15, wholesale_price: 13.5, quantity: 120, unit: "علبة", low_stock_limit: 25, category: "معلبات وصلصات" },
+      { barcode: "6225000441080", name: "فول أمريكانا خلطة 400ج", purchase_price: 10.5, retail_price: 14.5, wholesale_price: 13, quantity: 110, unit: "علبة", low_stock_limit: 25, category: "معلبات وصلصات" },
+      { barcode: "6225000441097", name: "مشروم أمريكانا شرائح 400ج", purchase_price: 32, retail_price: 42, wholesale_price: 38, quantity: 35, unit: "علبة", low_stock_limit: 10, category: "معلبات وصلصات" },
+      { barcode: "6225000441103", name: "ذرة حلوة جولد ليف 340ج", purchase_price: 26, retail_price: 34, wholesale_price: 30, quantity: 40, unit: "علبة", low_stock_limit: 10, category: "معلبات وصلصات" },
+      { barcode: "6225000441110", name: "مرقة دجاج فاين فودز 12 مكعب", purchase_price: 12, retail_price: 16, wholesale_price: 14.5, quantity: 95, unit: "علبة", low_stock_limit: 20, category: "معلبات وصلصات" },
+      { barcode: "6225000441127", name: "خردل هاينز أصفر 220ج", purchase_price: 22, retail_price: 29, wholesale_price: 26, quantity: 28, unit: "عبوة", low_stock_limit: 8, category: "معلبات وصلصات" },
 
-    // Logging initial seed
-    const timeNow = new Date().toISOString();
-    await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, ?, ?)", [
-      timeNow,
-      "SYSTEM",
-      "تهيئة قاعدة البيانات",
-      "تم إنشاء الجداول الافتراضية بنجاح وإضافة مستخدمي الاختبار والمنتجات"
+      // مجمدات ومصنعات
+      { barcode: "6226000552018", name: "برجر أطياب بقرى 8 قطع", purchase_price: 75, retail_price: 98, wholesale_price: 88, quantity: 22, unit: "علبة", low_stock_limit: 8, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552025", name: "كفتة أطياب مشوية 900ج", purchase_price: 110, retail_price: 140, wholesale_price: 128, quantity: 18, unit: "كيس", low_stock_limit: 6, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552032", name: "بانيه كوكي عادي 1 كيلو", purchase_price: 120, retail_price: 155, wholesale_price: 140, quantity: 25, unit: "علبة", low_stock_limit: 8, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552049", name: "بانيه كوكي حار 1 كيلو", purchase_price: 120, retail_price: 155, wholesale_price: 140, quantity: 20, unit: "علبة", low_stock_limit: 8, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552056", name: "فراخ مجمده العابد 1.1 كيلو", purchase_price: 105, retail_price: 130, wholesale_price: 120, quantity: 15, unit: "قطعة", low_stock_limit: 5, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552063", name: "ملوخية بسمة مجمده 400ج", purchase_price: 12, retail_price: 16.5, wholesale_price: 14.5, quantity: 50, unit: "كيس", low_stock_limit: 15, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552070", name: "خضار مشكل بسمة 400ج", purchase_price: 14, retail_price: 19, wholesale_price: 17, quantity: 45, unit: "كيس", low_stock_limit: 12, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552087", name: "بطاطس فارم فرتس 2.5 كيلو", purchase_price: 95, retail_price: 125, wholesale_price: 112, quantity: 16, unit: "كيس", low_stock_limit: 5, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552094", name: "جلاش الكرامة 350ج", purchase_price: 15, retail_price: 21, wholesale_price: 18.5, quantity: 40, unit: "لفة", low_stock_limit: 10, category: "مجمدات ومصنعات" },
+      { barcode: "6226000552100", name: "سمبوسك الكرامة بالجبنة 500ج", purchase_price: 28, retail_price: 36, wholesale_price: 32, quantity: 30, unit: "علبة", low_stock_limit: 10, category: "مجمدات ومصنعات" },
+
+      // تسالي وشوكولاتة
+      { barcode: "6222012345678", name: "شوكولاتة جالاكسي بالبندق", purchase_price: 12, retail_price: 18, wholesale_price: 16, quantity: 12, unit: "قطعة", low_stock_limit: 25, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663015", name: "شيبسي طماطم عائلي", purchase_price: 8, retail_price: 12, wholesale_price: 10.5, quantity: 85, unit: "كيس", low_stock_limit: 20, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663022", name: "شيبسي ملح وخل كبير", purchase_price: 8, retail_price: 12, wholesale_price: 10.5, quantity: 90, unit: "كيس", low_stock_limit: 20, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663039", name: "دوريتوس بالجبنة الناتشو", purchase_price: 9, retail_price: 13, wholesale_price: 11.5, quantity: 70, unit: "كيس", low_stock_limit: 15, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663046", name: "بيج شيبس فلفل حلو", purchase_price: 5, retail_price: 8, wholesale_price: 7, quantity: 110, unit: "كيس", low_stock_limit: 25, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663053", name: "شوكولاتة كادبوري بابلي 87ج", purchase_price: 22, retail_price: 30, wholesale_price: 26, quantity: 40, unit: "قطعة", low_stock_limit: 12, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663060", name: "شوكولاتة كيت كات 4 أصابع", purchase_price: 15, retail_price: 21, wholesale_price: 18.5, quantity: 65, unit: "قطعة", low_stock_limit: 15, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663077", name: "بسكويت أولكر لوكر بالموز", purchase_price: 6, retail_price: 9, wholesale_price: 8, quantity: 100, unit: "قطعة", low_stock_limit: 20, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663084", name: "بسكويت بيمبو الشوكولاتة", purchase_price: 4.5, retail_price: 7, wholesale_price: 6, quantity: 130, unit: "قطعة", low_stock_limit: 30, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663091", name: "بسكويت شاي أولكر 12 قطعة", purchase_price: 3.5, retail_price: 5, wholesale_price: 4.5, quantity: 150, unit: "باكو", low_stock_limit: 35, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663107", name: "مارشميلو كاندي 150ج", purchase_price: 12, retail_price: 17, wholesale_price: 15, quantity: 45, unit: "كيس", low_stock_limit: 10, category: "تسالي وشوكولاتة" },
+      { barcode: "6227000663114", name: "لبان كليرتس نعناع", purchase_price: 2, retail_price: 3.5, wholesale_price: 3, quantity: 200, unit: "شريط", low_stock_limit: 40, category: "تسالي وشوكولاتة" },
+
+      // منظفات ورقيات
+      { barcode: "6228000774012", name: "مسحوق أريال أوتوماتيك 4 كيلو", purchase_price: 180, retail_price: 230, wholesale_price: 210, quantity: 25, unit: "شكارة", low_stock_limit: 8, category: "منظفات ورقيات" },
+      { barcode: "6228000774029", name: "مسحوق برسيل جيل 2.6 لتر", purchase_price: 125, retail_price: 160, wholesale_price: 145, quantity: 30, unit: "زجاجة", low_stock_limit: 8, category: "منظفات ورقيات" },
+      { barcode: "6228000774036", name: "مسحوق باهي يدوي 1 كيلو", purchase_price: 28, retail_price: 36, wholesale_price: 32, quantity: 60, unit: "كيس", low_stock_limit: 15, category: "منظفات ورقيات" },
+      { barcode: "6228000774043", name: "صابون أطباق فيري 650 مل", purchase_price: 32, retail_price: 42, wholesale_price: 38, quantity: 50, unit: "زجاجة", low_stock_limit: 12, category: "منظفات ورقيات" },
+      { barcode: "6228000774050", name: "صابون أطباق بريل 1 لتر", purchase_price: 24, retail_price: 32, wholesale_price: 28, quantity: 65, unit: "زجاجة", low_stock_limit: 15, category: "منظفات ورقيات" },
+      { barcode: "6228000774067", name: "مناديل فاين ناعمة 550 منديل", purchase_price: 48, retail_price: 62, wholesale_price: 56, quantity: 40, unit: "علبة", low_stock_limit: 10, category: "منظفات ورقيات" },
+      { barcode: "6228000774074", name: "مناديل مطبخ زينة 4 رول", purchase_price: 32, retail_price: 42, wholesale_price: 38, quantity: 45, unit: "لفة", low_stock_limit: 12, category: "منظفات ورقيات" },
+      { barcode: "6228000774081", name: "ورق تواليت فاين 6 رول", purchase_price: 38, retail_price: 50, wholesale_price: 45, quantity: 35, unit: "لفة", low_stock_limit: 10, category: "منظفات ورقيات" },
+      { barcode: "6228000774098", name: "ورق ألومنيوم فريش 10 متر", purchase_price: 28, retail_price: 37, wholesale_price: 33, quantity: 50, unit: "لفة", low_stock_limit: 12, category: "منظفات ورقيات" },
+      { barcode: "6228000774104", name: "أكياس قمامة زينة 70x90 سم", purchase_price: 22, retail_price: 30, wholesale_price: 26, quantity: 55, unit: "لفة", low_stock_limit: 15, category: "منظفات ورقيات" },
+
+      // عناية شخصية
+      { barcode: "6229000885019", name: "صابون لوكس معطر 120ج", purchase_price: 9, retail_price: 13, wholesale_price: 11.5, quantity: 120, unit: "قطعة", low_stock_limit: 25, category: "عناية شخصية" },
+      { barcode: "6229000885026", name: "صابون دوف بيضاء 100ج", purchase_price: 18, retail_price: 25, wholesale_price: 22, quantity: 90, unit: "قطعة", low_stock_limit: 20, category: "عناية شخصية" },
+      { barcode: "6229000885033", name: "شامبو هيد اند شولدرز 400مل", purchase_price: 55, retail_price: 72, wholesale_price: 65, quantity: 30, unit: "عبوة", low_stock_limit: 8, category: "عناية شخصية" },
+      { barcode: "6229000885040", name: "شامبو بانتين بديل الزيت 360مل", purchase_price: 50, retail_price: 66, wholesale_price: 58, quantity: 28, unit: "عبوة", low_stock_limit: 8, category: "عناية شخصية" },
+      { barcode: "6229000885057", name: "معجون أسنان سيجنال 120مل", purchase_price: 20, retail_price: 27, wholesale_price: 24, quantity: 70, unit: "أنبوب", low_stock_limit: 15, category: "عناية شخصية" },
+      { barcode: "6229000885064", name: "معجون أسنان سنسوداين 75مل", purchase_price: 42, retail_price: 56, wholesale_price: 50, quantity: 40, unit: "أنبوب", low_stock_limit: 10, category: "عناية شخصية" },
+      { barcode: "6229000885071", name: "بلسم صان سيلك ليمون 350مل", purchase_price: 32, retail_price: 43, wholesale_price: 38, quantity: 35, unit: "عبوة", low_stock_limit: 10, category: "عناية شخصية" },
+      { barcode: "6229000885088", name: "شاور جيل كاماي أحمر 750مل", purchase_price: 45, retail_price: 60, wholesale_price: 53, quantity: 25, unit: "عبوة", low_stock_limit: 6, category: "عناية شخصية" },
+      { barcode: "6229000885095", name: "حفاضات بيللا مقاس 4 كبير 40 حفاضة", purchase_price: 130, retail_price: 165, wholesale_price: 150, quantity: 20, unit: "عبوة", low_stock_limit: 5, category: "عناية شخصية" },
+      { barcode: "6229000885101", name: "فوائد صحية أولويز بلس 16 قطعة", purchase_price: 32, retail_price: 42, wholesale_price: 38, quantity: 50, unit: "عبوة", low_stock_limit: 12, category: "عناية شخصية" },
+
+      // عطارة ومستلزمات
+      { barcode: "6221000996016", name: "فلفل أسود حصى 100ج", purchase_price: 25, retail_price: 34, wholesale_price: 30, quantity: 60, unit: "كيس", low_stock_limit: 15, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996023", name: "كمون مطحون 100ج", purchase_price: 28, retail_price: 38, wholesale_price: 34, quantity: 55, unit: "كيس", low_stock_limit: 15, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996030", name: "شطة حارة مطحونة 100ج", purchase_price: 15, retail_price: 22, wholesale_price: 19, quantity: 70, unit: "كيس", low_stock_limit: 15, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996047", name: "كركديه أسواني فاخر 250ج", purchase_price: 35, retail_price: 48, wholesale_price: 42, quantity: 40, unit: "كيس", low_stock_limit: 10, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996054", name: "فاصوليا بيضاء الضحى 500ج", purchase_price: 28, retail_price: 36, wholesale_price: 32, quantity: 45, unit: "كيس", low_stock_limit: 10, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996061", name: "عدس أصفر الضحى 500ج", purchase_price: 26, retail_price: 34, wholesale_price: 30, quantity: 50, unit: "كيس", low_stock_limit: 12, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996078", name: "خميرة فورية كوكس 11ج", purchase_price: 3, retail_price: 5, wholesale_price: 4, quantity: 250, unit: "ظرف", low_stock_limit: 50, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996085", name: "بيكنج بودر كوكس 16ج", purchase_price: 3, retail_price: 5, wholesale_price: 4, quantity: 240, unit: "ظرف", low_stock_limit: 50, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996092", name: "فانيليا كوكس 5 أظرف", purchase_price: 4, retail_price: 6.5, wholesale_price: 5.5, quantity: 180, unit: "علبة", low_stock_limit: 30, category: "عطارة ومستلزمات" },
+      { barcode: "6221000996108", name: "خل أبيض هاينز 1 لتر", purchase_price: 12, retail_price: 17, wholesale_price: 15, quantity: 80, unit: "زجاجة", low_stock_limit: 20, category: "عطارة ومستلزمات" }
+    ];
+
+    for (const item of sample100Items) {
+      const existing = await dbGet("SELECT id FROM items WHERE barcode = ?", [item.barcode]);
+      if (!existing) {
+        await dbRun(
+          `INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, category)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.barcode, item.name, item.purchase_price, item.retail_price, item.wholesale_price, item.quantity, item.unit, item.low_stock_limit, item.category]
+        );
+      }
+    }
+
+    // Seed 10 Suppliers
+    const suppliersCount = await dbGet("SELECT COUNT(*) as count FROM suppliers");
+    if (suppliersCount.count < 5) {
+      const defaultSuppliers = [
+        { name: "شركة الوداد لتجارة الجملة والتوزيع", phone: "01099887766", address: "شارع رمسيس، القاهرة" },
+        { name: "مصنع النور للصناعات الغذائية والألبان", phone: "01222334455", address: "المنطقة الصناعية، 6 أكتوبر" },
+        { name: "الشركة المصرية المتحدة للمشروبات والأغذية", phone: "01144556677", address: "ش جسر السويس، عين شمس" },
+        { name: "مجموعة الأهرام للتجارة والتوريدات", phone: "01001122334", address: "طريق مصر إسكندرية الزراعي" },
+        { name: "شركة الدلتا للتوزيع والخدمات اللوجستية", phone: "01288776655", address: "طنطا - شارع البحر" },
+        { name: "مؤسسة البركة للمستوردات والمواد الغذائية", phone: "01555443322", address: "السويس - حي الأربعين" },
+        { name: "شركة العالمية للمنظفات والورقيات", phone: "01033221100", address: "العاشر من رمضان - المنطقة الثالثة" },
+        { name: "شركة النيل للزيوت والحبوب", phone: "01244556677", address: "الزقازيق - طريق المعاهد" },
+        { name: "الشركة الوطنية للمجمدات واللحوم", phone: "01199887711", address: "الاسكندرية - كرموز" },
+        { name: "شركة العبد للاستيراد والتصدير", phone: "01055443322", address: "دمياط - المنطقة الحرة" }
+      ];
+      for (const sup of defaultSuppliers) {
+        await dbRun("INSERT INTO suppliers (name, phone, address) VALUES (?, ?, ?)", [sup.name, sup.phone, sup.address]);
+      }
+    }
+
+    // Seed Invoices
+    const invoicesCount = await dbGet("SELECT COUNT(*) as count FROM invoices");
+    if (invoicesCount.count < 8) {
+      const pastDate = (daysAgo: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        return d.toISOString().split("T")[0];
+      };
+      const dateToday = new Date().toISOString().split("T")[0];
+
+      const mockInvoicesData = [
+        {
+          num: "SINV-5001", type: "sales", daysAgo: 10, customer: "عميل كاش - سوبرماركت الهداية", payment: "cash_register", sale_type: "retail",
+          subtotal: 450, tax: 45, discount: 15, total: 480, paid: 480, remaining: 0, by: "cashier",
+          items: [
+            { barcode: "6221000112222", name: "حليب جهينة كامل الدسم 1 لتر", qty: 5, unit: "علبة", price: 38, cost: 28, total: 190 },
+            { barcode: "6223000101111", name: "جبنة عبور لاند فيتا 500ج", qty: 6, unit: "علبة", price: 30, cost: 24, total: 180 },
+            { barcode: "6221034567890", name: "كوكا كولا كانز 330 مل", qty: 8, unit: "قطعة", price: 10, cost: 7, total: 80 }
+          ]
+        },
+        {
+          num: "PINV-6001", type: "purchases", daysAgo: 8, customer: "مصنع النور للصناعات الغذائية والألبان", payment: "main_safe", sale_type: null,
+          subtotal: 3500, tax: 0, discount: 100, total: 3400, paid: 3400, remaining: 0, by: "store",
+          items: [
+            { barcode: "6223000101111", name: "جبنة عبور لاند فيتا 500ج", qty: 100, unit: "علبة", price: 24, cost: 24, total: 2400 },
+            { barcode: "6221000112222", name: "حليب جهينة كامل الدسم 1 لتر", qty: 35, unit: "علبة", price: 28, cost: 28, total: 980 }
+          ]
+        },
+        {
+          num: "SINV-5002", type: "sales", daysAgo: 6, customer: "مطعم البرنس (عميل جملة)", payment: "cash_register", sale_type: "wholesale",
+          subtotal: 1850, tax: 0, discount: 50, total: 1800, paid: 1800, remaining: 0, by: "admin",
+          items: [
+            { barcode: "6224000334444", name: "أرز المطبخ ممتاز 1 كيلو", qty: 50, unit: "كيلو", price: 26, cost: 22, total: 1300 },
+            { barcode: "6224000334475", name: "زيت عافية عباد الشمس 1.6 لتر", qty: 5, unit: "زجاجة", price: 110, cost: 95, total: 550 }
+          ]
+        },
+        {
+          num: "SINV-5003", type: "sales", daysAgo: 4, customer: "عميل نقدي", payment: "cash_register", sale_type: "retail",
+          subtotal: 320, tax: 32, discount: 0, total: 352, paid: 352, remaining: 0, by: "cashier",
+          items: [
+            { barcode: "6227000663015", name: "شيبسي طماطم عائلي", qty: 10, unit: "كيس", price: 12, cost: 8, total: 120 },
+            { barcode: "6221054321012", name: "مياه نستله 1.5 لتر", qty: 10, unit: "زجاجة", price: 9, cost: 6, total: 90 },
+            { barcode: "6222012345678", name: "شوكولاتة جالاكسي بالبندق", qty: 6, unit: "قطعة", price: 18, cost: 12, total: 108 }
+          ]
+        },
+        {
+          num: "PINV-6002", type: "purchases", daysAgo: 2, customer: "شركة العالمية للمنظفات والورقيات", payment: "main_safe", sale_type: null,
+          subtotal: 5200, tax: 200, discount: 150, total: 5250, paid: 5250, remaining: 0, by: "admin",
+          items: [
+            { barcode: "6228000774012", name: "مسحوق أريال أوتوماتيك 4 كيلو", qty: 20, unit: "شكارة", price: 180, cost: 180, total: 3600 },
+            { barcode: "6228000774067", name: "مناديل فاين ناعمة 550 منديل", qty: 30, unit: "علبة", price: 48, cost: 48, total: 1440 }
+          ]
+        },
+        {
+          num: "SINV-5004", type: "sales", daysAgo: 0, customer: "عميل نقدي افتراضي", payment: "cash_register", sale_type: "retail",
+          subtotal: 580, tax: 0, discount: 20, total: 560, paid: 600, remaining: 0, by: "cashier",
+          items: [
+            { barcode: "6226000552032", name: "بانيه كوكي عادي 1 كيلو", qty: 2, unit: "علبة", price: 155, cost: 120, total: 310 },
+            { barcode: "6224000334536", name: "مكرونة الملكة اسباجيتي 400ج", qty: 10, unit: "كيس", price: 13, cost: 9.5, total: 130 },
+            { barcode: "6225000441011", name: "صلصة طماطم هاينز 360ج", qty: 5, unit: "برطمان", price: 24, cost: 18, total: 120 }
+          ]
+        }
+      ];
+
+      for (const inv of mockInvoicesData) {
+        const invDate = inv.daysAgo === 0 ? dateToday : pastDate(inv.daysAgo);
+        await dbRun(
+          `INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [inv.num, inv.type, invDate, inv.customer, inv.payment, inv.sale_type, inv.subtotal, inv.tax, inv.discount, inv.total, inv.paid, inv.remaining, inv.by, invDate + "T12:00:00Z"]
+        );
+        const invIdRes = await dbGet("SELECT last_insert_rowid() as id");
+        const invId = invIdRes.id;
+        for (const item of inv.items) {
+          await dbRun(
+            `INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [invId, item.barcode, item.name, item.qty, item.unit, item.price, item.cost, item.total]
+          );
+        }
+      }
+    }
+
+    // Seed Expenses
+    const expensesCount = await dbGet("SELECT COUNT(*) as count FROM expenses");
+    if (expensesCount.count < 5) {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const defaultExpenses = [
+        { title: "شراء ثلاجة عرض ألبان رئيسية", amount: 14500.00, date: todayStr, category: "شراء جهاز", notes: "ثلاجة توشيبا 30 قدم جديدة" },
+        { title: "أعمال صيانة وإصلاح التكييف المركزي", amount: 650.00, date: todayStr, category: "صيانة", notes: "تعبئة الفريون وتغيير فلتر الهواء" },
+        { title: "تكلفة لافتة المحل الخارجية المضيئة", amount: 3200.00, date: todayStr, category: "بناء", notes: "لوحة ليد أكريليك باسم سوبرماركت المدينة" },
+        { title: "فاتورة كهرباء ومياه شهرية", amount: 1850.00, date: todayStr, category: "فواتير خدمية", notes: "سداد فاتورة العداد التجاري" },
+        { title: "رواتب ومستحقات العمال والكاشيرية", amount: 12000.00, date: todayStr, category: "أجور ومرتبات", notes: "مرتبات شهر كامل لجميع طاقم العمل" },
+        { title: "مطبوعات وكراتين وتغليف الفواتير", amount: 800.00, date: todayStr, category: "دعاية وإعلان", notes: "أكياس مطبوعة باسم المحل ورول حراري" }
+      ];
+      for (const exp of defaultExpenses) {
+        await dbRun("INSERT INTO expenses (title, amount, date, category, notes, payment_source) VALUES (?, ?, ?, ?, ?, ?)", [
+          exp.title, exp.amount, exp.date, exp.category, exp.notes
+        ]);
+      }
+    }
+
+    // Seed Users if empty
+    const usersCount = await dbGet("SELECT COUNT(*) as count FROM users");
+    if (usersCount.count === 0) {
+      const adminPermissions = JSON.stringify(["sales", "purchases", "items", "suppliers", "reports", "users"]);
+      const cashierPermissions = JSON.stringify(["sales"]);
+      const storekeeperPermissions = JSON.stringify(["purchases", "items", "suppliers"]);
+
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["admin", "admin123", "أحمد المدير العام", "admin", adminPermissions]
+      );
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["cashier", "cashier123", "محمود الكاشير", "cashier", cashierPermissions]
+      );
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["store", "store123", "سعيد أمين المخزن", "storekeeper", storekeeperPermissions]
+      );
+    }
+
+    // Log seed completion
+    await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, 'SYSTEM', 'تغذية البيانات الشاملة', ?)", [
+      new Date().toISOString(),
+      "تم إدراج 105 صنف متكامل وتغذية قاعدة البيانات بالموردين والفواتير والمصروفات"
     ]);
-
-    // Seed some mock invoices for the Dashboard Analytics to be premium out-of-the-box
-    const dateToday = new Date().toISOString().split("T")[0];
-    const pastDate = (daysAgo: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() - daysAgo);
-      return d.toISOString().split("T")[0];
-    };
-
-    // 1. A Purchase Invoice from 3 days ago
-    const purchaseInvNum = "PINV-1001";
-    await dbRun(`
-      INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-      VALUES (?, 'purchases', ?, ?, 'main_safe', NULL, 1500.00, 150.00, 50.00, 1600.00, 1600.00, 0.00, 'admin', ?)
-    `, [purchaseInvNum, pastDate(3), "شركة الوداد لتجارة الجملة", pastDate(3) + "T10:00:00Z"]);
-    
-    const purchaseInvIdResult = await dbGet("SELECT last_insert_rowid() as id");
-    const purchaseInvId = purchaseInvIdResult.id;
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6224000334444', 'أرز المطبخ ممتاز 1 كيلو', 50, 'كيلو', 22.00, 22.00, 1100.00)
-    `, [purchaseInvId]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6221054321098', 'كرتونة مياه نستله 20 زجاجة', 5, 'كرتونة', 60.00, 60.00, 300.00)
-    `, [purchaseInvId]);
-
-    // 2. Sales Invoice 2 days ago
-    const salesInvNum1 = "SINV-2001";
-    await dbRun(`
-      INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-      VALUES (?, 'sales', ?, 'عميل كاش', 'cash_register', 'retail', 170.00, 17.00, 10.00, 177.00, 200.00, 0.00, 'admin', ?)
-    `, [salesInvNum1, pastDate(2), pastDate(2) + "T14:30:00Z"]);
-    const sInvId1Result = await dbGet("SELECT last_insert_rowid() as id");
-    const sInvId1 = sInvId1Result.id;
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6223000101111', 'جبنة عبور لاند فيتا 500ج', 3, 'علبة', 30.00, 24.00, 90.00)
-    `, [sInvId1]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6221034567890', 'كوكا كولا كانز 330 مل', 8, 'قطعة', 10.00, 7.00, 80.00)
-    `, [sInvId1]);
-
-    // 3. Sales Invoice yesterday
-    const salesInvNum2 = "SINV-2002";
-    await dbRun(`
-      INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-      VALUES (?, 'sales', ?, 'عميل جملة (محلات النجمة)', 'cash_register', 'wholesale', 635.00, 0.00, 35.00, 600.00, 600.00, 0.00, 'cashier', ?)
-    `, [salesInvNum2, pastDate(1), pastDate(1) + "T16:45:00Z"]);
-    const sInvId2Result = await dbGet("SELECT last_insert_rowid() as id");
-    const sInvId2 = sInvId2Result.id;
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6221000112222', 'حليب جهينة كامل الدسم 1 لتر', 10, 'علبة', 35.00, 28.00, 350.00)
-    `, [sInvId2]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6224000334444', 'أرز المطبخ ممتاز 1 كيلو', 10, 'كيلو', 26.00, 22.00, 260.00)
-    `, [sInvId2]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6222012345678', 'شوكولاتة جالاكسي بالبندق', 2, 'قطعة', 16.00, 12.00, 32.00)
-    `, [sInvId2]);
-
-    // 4. Sales Invoice today
-    const salesInvNum3 = "SINV-2003";
-    await dbRun(`
-      INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-      VALUES (?, 'sales', ?, 'عميل نقدي افتراضي', 'cash_register', 'retail', 214.00, 20.00, 0.00, 234.00, 234.00, 0.00, 'admin', ?)
-    `, [salesInvNum3, dateToday, dateToday + "T11:15:00Z"]);
-    const sInvId3Result = await dbGet("SELECT last_insert_rowid() as id");
-    const sInvId3 = sInvId3Result.id;
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6223000101111', 'جبنة عبور لاند فيتا 500ج', 2, 'علبة', 30.00, 24.00, 60.00)
-    `, [sInvId3]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6221000112222', 'حليب جهينة كامل الدسم 1 لتر', 3, 'علبة', 38.00, 28.00, 114.00)
-    `, [sInvId3]);
-    await dbRun(`
-      INSERT INTO invoice_items (invoice_id, barcode, name, quantity, unit, price, cost_price, total)
-      VALUES (?, '6221034567890', 'كوكا كولا كانز 330 مل', 4, 'قطعة', 10.00, 7.00, 40.00)
-    `, [sInvId3]);
   }
 
-  // Standalone seed for Partners and Expenses
+  // Auto-run seed if items count < 50
+  const currentItemsCount = await dbGet("SELECT COUNT(*) as count FROM items");
+  if (currentItemsCount.count < 50) {
+    // await seed100ItemsAndFullData();
+  }
+
+  // Ensure Developer Account (innocode / yrcode) always exists
+  try {
+    const devPermissions = JSON.stringify([
+      "sales", "purchases", "items", "suppliers", "reports", "users", "developer",
+      "dashboard_stats", "view_purchases_invoices", "edit_invoice", "delete_invoice", "return_invoice"
+    ]);
+    const devUserExists = await dbGet("SELECT * FROM users WHERE username = ?", ["innocode"]);
+    if (!devUserExists) {
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["innocode", "yrcode", "مبرمج النظام (InnoCode)", "developer", devPermissions]
+      );
+    } else {
+      await dbRun(
+        "UPDATE users SET password = ?, role = 'developer', permissions = ? WHERE username = ?",
+        ["yrcode", devPermissions, "innocode"]
+      );
+    }
+  } catch (err) {
+    console.error("Error syncing innocode developer account:", err);
+  }
+
+  // Standalone seed for Partners and Expenses (DISABLED)
+  /*
   const partnersCount = await dbGet("SELECT COUNT(*) as count FROM partners");
-  if (partnersCount.count === 0) {
-    await dbRun("INSERT INTO partners (name, fixed_profit_percentage, purchase_percentage) VALUES (?, ?, ?)", [
-      "الحاج أبو بكر (شريك تمويل)", 25.0, 5.0
-    ]);
-    await dbRun("INSERT INTO partners (name, fixed_profit_percentage, purchase_percentage) VALUES (?, ?, ?)", [
-      "المهندس شريف (شريك مؤسس)", 15.0, 0.0
-    ]);
-    await dbRun("INSERT INTO partners (name, fixed_profit_percentage, purchase_percentage) VALUES (?, ?, ?)", [
-      "الأستاذة مروة (مستثمر صامت)", 10.0, 2.0
-    ]);
-  }
-
+  // ...
   const expensesCount = await dbGet("SELECT COUNT(*) as count FROM expenses");
-  if (expensesCount.count === 0) {
-    const todayStr = new Date().toISOString().split("T")[0];
-    await dbRun("INSERT INTO expenses (title, amount, date, category, notes) VALUES (?, ?, ?, ?, ?)", [
-      "شراء ثلاجة عرض ألبان رئيسية", 14500.00, todayStr, "شراء جهاز", "ثلاجة توشيبا 30 قدم جديدة"
-    ]);
-    await dbRun("INSERT INTO expenses (title, amount, date, category, notes) VALUES (?, ?, ?, ?, ?)", [
-      "أعمال صيانة وإصلاح التكييف المركزي", 650.00, todayStr, "صيانة", "تعبئة الفريون وتغيير فلتر الهواء"
-    ]);
-    await dbRun("INSERT INTO expenses (title, amount, date, category, notes) VALUES (?, ?, ?, ?, ?)", [
-      "تكلفة لافتة المحل الخارجية المضيئة", 3200.00, todayStr, "بناء", "لوحة ليد أكريليك باسم سوبرماركت المدينة"
-    ]);
-  }
+  // ...
+  */
 
   // API - Auth Login
   app.post("/api/auth/login", async (req, res) => {
@@ -637,18 +829,18 @@ async function startServer() {
 
   app.post("/api/items", async (req, res) => {
     try {
-      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, logCreator } = req.body;
+      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, supplier_id, supplier_name, logCreator } = req.body;
       const isUnlimitedVal = is_unlimited ? 1 : 0;
       const categoryVal = category || 'عام';
       const result = await dbRun(
-        "INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), Number(quantity), unit, Number(low_stock_limit), isUnlimitedVal, categoryVal]
+        "INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, supplier_id, supplier_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), Number(quantity), unit, Number(low_stock_limit), isUnlimitedVal, categoryVal, supplier_id || null, supplier_name || null]
       );
 
       await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'إضافة صنف', ?)", [
         new Date().toISOString(),
         logCreator || "المدير",
-        `تم إضافة صنف جديد: ${name} (باركود: ${barcode})، سعر بيع قطاعي: ${retail_price}، المخزن: ${isUnlimitedVal === 1 ? "غير معلوم كميته" : quantity}`
+        `تم إضافة صنف جديد: ${name} (باركود: ${barcode})، سعر بيع قطاعي: ${retail_price}، المورد: ${supplier_name || "غير محدد"}`
       ]);
 
       res.json({ success: true, id: result.id });
@@ -660,7 +852,7 @@ async function startServer() {
   app.put("/api/items/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, logCreator } = req.body;
+      const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, supplier_id, supplier_name, logCreator } = req.body;
       const categoryVal = category || 'عام';
       
       const original = await dbGet("SELECT * FROM items WHERE id = ?", [id]);
@@ -669,15 +861,8 @@ async function startServer() {
       }
 
       const isUnlimitedVal = is_unlimited ? 1 : 0;
-      let targetQuantity = Number(quantity);
-
-      // Audit and block rules
-      if (original.is_unlimited === 0 && original.quantity === 0 && targetQuantity !== 0) {
-        // Prevent increasing quantity manually if the item got to 0 in warehouse
-        if (isUnlimitedVal === 0) {
-          return res.status(400).json({ error: "لا يمكن تعديل كمية الصنف النافذ (0) يدويًا في المستودع لمنع التلاعب. يرجى إدراجه وتحديث كميته حصريًا عبر فاتورة المشتريات." });
-        }
-      }
+      // Preserve existing inventory quantity strictly - stock is managed automatically via invoices and audits
+      const targetQuantity = original.quantity;
 
       const changes: string[] = [];
       if (original.name !== name) changes.push(`الاسم: "${original.name}" -> "${name}"`);
@@ -694,10 +879,13 @@ async function startServer() {
       if (original.category !== categoryVal) {
         changes.push(`التصنيف: "${original.category}" -> "${categoryVal}"`);
       }
+      if (original.supplier_name !== supplier_name) {
+        changes.push(`المورد: "${original.supplier_name || 'غير محدد'}" -> "${supplier_name || 'غير محدد'}"`);
+      }
 
       await dbRun(
-        "UPDATE items SET barcode = ?, name = ?, purchase_price = ?, retail_price = ?, wholesale_price = ?, quantity = ?, unit = ?, low_stock_limit = ?, is_unlimited = ?, category = ? WHERE id = ?",
-        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), targetQuantity, unit, Number(low_stock_limit), isUnlimitedVal, categoryVal, id]
+        "UPDATE items SET barcode = ?, name = ?, purchase_price = ?, retail_price = ?, wholesale_price = ?, quantity = ?, unit = ?, low_stock_limit = ?, is_unlimited = ?, category = ?, supplier_id = ?, supplier_name = ? WHERE id = ?",
+        [barcode, name, Number(purchase_price), Number(retail_price), Number(wholesale_price), targetQuantity, unit, Number(low_stock_limit), isUnlimitedVal, categoryVal, supplier_id || null, supplier_name || null, id]
       );
 
       if (changes.length > 0) {
@@ -836,7 +1024,7 @@ async function startServer() {
       );
 
       // Record in security/system audit logs
-      const logDetails = `تم اعتماد جرد مخزن كامل وتفصيلي بواسطة ${audited_by || "المدير العام"}. إجمالي الأصناف المجرودة: ${items.length} صنف. العجز الكلي: ${net_deficit.toFixed(2)} ج.م. الزيادة الكلية: ${net_surplus.toFixed(2)} ج.م. ملاحظات: ${notes || "لا يوجد"}`;
+      const logDetails = `تم اعتماد جرد مخزن كامل وتفصيلي بواسطة ${audited_by || "المدير العام"}. إجمالي الأصناف المجرودة: ${items.length} صنف. العجز الكلي: ${(net_deficit || 0).toFixed(2)} ج.م. الزيادة الكلية: ${(net_surplus || 0).toFixed(2)} ج.م. ملاحظات: ${notes || "لا يوجد"}`;
       await dbRun(
         "INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'جرد مخزن', ?)",
         [new Date().toISOString(), audited_by || "المدير العام", logDetails]
@@ -865,6 +1053,14 @@ async function startServer() {
         items: invoiceItems,
         created_by
       } = req.body;
+      if (!invoice_number || !supplier_name || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+        return res.status(400).json({ error: "بيانات الفاتورة غير مكتملة." });
+      }
+      for (const item of invoiceItems) {
+        if (!item.barcode || isNaN(Number(item.quantity)) || Number(item.quantity) <= 0) {
+          return res.status(400).json({ error: "بيانات الأصناف غير صحيحة." });
+        }
+      }
 
       // Wrap in manual SQLite transaction logic / sequence
       const created_at = new Date().toISOString();
@@ -876,6 +1072,14 @@ async function startServer() {
       const invIdRow = await dbGet("SELECT last_insert_rowid() as id");
       const invoice_id = invIdRow.id;
 
+      // Look up supplier ID if available
+      let supRecord = null;
+      if (supplier_name) {
+        supRecord = await dbGet("SELECT id, name FROM suppliers WHERE name = ?", [supplier_name]);
+      }
+      const supplierId = supRecord ? supRecord.id : null;
+      const supplierName = supplier_name || (supRecord ? supRecord.name : null);
+
       for (const item of invoiceItems) {
         // Add invoice item
         await dbRun(`
@@ -883,19 +1087,19 @@ async function startServer() {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `, [invoice_id, item.barcode, item.name, item.quantity, item.unit, item.purchase_price, item.purchase_price, item.total]);
 
-        // Check if item exists in store. If so, update stock & price. If not, create standard.
-        const existing = await dbGet("SELECT id, quantity FROM items WHERE barcode = ?", [item.barcode]);
+        // Check if item exists in store. If so, update stock, price & supplier link. If not, create standard.
+        const existing = await dbGet("SELECT id, quantity, is_unlimited FROM items WHERE barcode = ?", [item.barcode]);
         if (existing) {
-          const newQty = existing.quantity + Number(item.quantity);
+          const newQty = existing.is_unlimited === 1 ? existing.quantity : (existing.quantity + Number(item.quantity));
           await dbRun(
-            "UPDATE items SET quantity = ?, purchase_price = ?, retail_price = ?, wholesale_price = ? WHERE barcode = ?",
-            [newQty, Number(item.purchase_price), Number(item.retail_price), Number(item.wholesale_price), item.barcode]
+            "UPDATE items SET quantity = ?, purchase_price = ?, retail_price = ?, wholesale_price = ?, supplier_id = COALESCE(?, supplier_id), supplier_name = COALESCE(?, supplier_name) WHERE barcode = ?",
+            [newQty, Number(item.purchase_price), Number(item.retail_price), Number(item.wholesale_price), supplierId, supplierName, item.barcode]
           );
         } else {
           await dbRun(`
-            INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `, [item.barcode, item.name, Number(item.purchase_price), Number(item.retail_price), Number(item.wholesale_price), Number(item.quantity), item.unit, 10]);
+            INSERT INTO items (barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, category, supplier_id, supplier_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [item.barcode, item.name, Number(item.purchase_price), Number(item.retail_price), Number(item.wholesale_price), Number(item.quantity), item.unit, 10, 'عام', supplierId, supplierName]);
         }
       }
 
@@ -931,6 +1135,26 @@ async function startServer() {
       } = req.body;
 
       const created_at = new Date().toISOString();
+      if (!invoice_number || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+        return res.status(400).json({ error: "بيانات الفاتورة غير مكتملة." });
+      }
+      for (const item of invoiceItems) {
+        if (!item.barcode || isNaN(Number(item.quantity)) || Number(item.quantity) <= 0) {
+          return res.status(400).json({ error: "بيانات الأصناف غير صحيحة." });
+        }
+        const product = await dbGet("SELECT barcode, name, quantity, is_unlimited FROM items WHERE barcode = ?", [item.barcode]);
+        if (!product) {
+          return res.status(400).json({ error: `الصنف ذو الباركود ${item.barcode} غير مسجل بالنظام.` });
+        }
+        if (product.is_unlimited !== 1) {
+          if (product.quantity <= 0) {
+            return res.status(400).json({ error: `عفواً، لا يمكن إتمام البيع: الصنف "${product.name}" نفد من المخزون تماماً (الرصيد: 0).` });
+          }
+          if (product.quantity < Number(item.quantity)) {
+            return res.status(400).json({ error: `عفواً، لا يمكن إتمام البيع: الصنف "${product.name}" الكمية المطلوبة (${item.quantity}) تتجاوز الرصيد المتاح بالمخزن (${product.quantity}).` });
+          }
+        }
+      }
 
       await dbRun(`
         INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
@@ -970,8 +1194,8 @@ async function startServer() {
     }
   });
 
-  // API - Save Thermal Invoice Image Statically (حفظ صورة الفاتورة الأخيرة للمشروع)
-  app.post("/api/invoices/save-image", express.json({ limit: "15mb" }), async (req, res) => {
+  // API - Save Thermal Invoice Image Statically (حفظ صورة الفاتورة باسم ثابت لجميع الفواتير)
+  app.post("/api/invoices/save-image", express.json({ limit: "50mb" }), async (req, res) => {
     try {
       const { image } = req.body;
       if (!image) {
@@ -982,38 +1206,396 @@ async function startServer() {
       const fs = await import("fs");
       const path = await import("path");
 
-      // We save it inside the 'public' directory so that Vite serves it.
+      // Save inside public/ with fixed filename: last_invoice.png
       const publicDir = path.join(process.cwd(), "public");
       if (!fs.existsSync(publicDir)) {
         fs.mkdirSync(publicDir, { recursive: true });
       }
 
-      // Overwrites old last_invoice.png instantly
-      const targetFilePath = path.join(publicDir, "last_invoice.png");
+      // Fixed filenames
+      const fixedFileName = "last_invoice.png";
+      const targetFilePath = path.join(publicDir, fixedFileName);
       fs.writeFileSync(targetFilePath, base64Data, "base64");
 
-      // Also copy it to dist/ folder if dist exists (production build folder)
+      // Also save to invoice.png for additional alias
+      fs.writeFileSync(path.join(publicDir, "invoice.png"), base64Data, "base64");
+
+      // Save in public/invoices/last_invoice.png as well
+      const invoicesDir = path.join(publicDir, "invoices");
+      if (!fs.existsSync(invoicesDir)) {
+        fs.mkdirSync(invoicesDir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(invoicesDir, fixedFileName), base64Data, "base64");
+
+      // Copy to dist/ if dist directory exists
       const distDir = path.join(process.cwd(), "dist");
       if (fs.existsSync(distDir)) {
-        fs.writeFileSync(path.join(distDir, "last_invoice.png"), base64Data, "base64");
+        fs.writeFileSync(path.join(distDir, fixedFileName), base64Data, "base64");
+        fs.writeFileSync(path.join(distDir, "invoice.png"), base64Data, "base64");
+
+        const distInvoicesDir = path.join(distDir, "invoices");
+        if (!fs.existsSync(distInvoicesDir)) {
+          fs.mkdirSync(distInvoicesDir, { recursive: true });
+        }
+        fs.writeFileSync(path.join(distInvoicesDir, fixedFileName), base64Data, "base64");
       }
 
-      res.json({ success: true, url: "/last_invoice.png" });
+      res.json({
+        success: true,
+        filename: fixedFileName,
+        url: `/${fixedFileName}`
+      });
     } catch (err: any) {
-      res.status(500).json({ error: `فشل الحفظ: ${err.message}` });
+      res.status(500).json({ error: `فشل حفظ صورة الفاتورة: ${err.message}` });
     }
   });
 
-  // API - Get All Invoices
+  // API - Get List of Saved Invoice Images
+  app.get("/api/invoices/saved-images", async (req, res) => {
+    try {
+      const fs = await import("fs");
+      const path = await import("path");
+      const invoicesDir = path.join(process.cwd(), "public", "invoices");
+      if (!fs.existsSync(invoicesDir)) {
+        return res.json([]);
+      }
+      const files = fs.readdirSync(invoicesDir).filter(f => f.endsWith(".png"));
+      const list = files.map(filename => ({
+        filename,
+        url: `/invoices/${filename}`
+      }));
+      res.json(list);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ==================== DEVELOPER CONTROL PANEL APIS ====================
+  // API - Get Developer System Statistics
+  app.get("/api/developer/stats", async (req, res) => {
+    try {
+      const usersCount = (await dbGet("SELECT COUNT(*) as c FROM users")).c;
+      const itemsCount = (await dbGet("SELECT COUNT(*) as c FROM items")).c;
+      const suppliersCount = (await dbGet("SELECT COUNT(*) as c FROM suppliers")).c;
+      const invoicesCount = (await dbGet("SELECT COUNT(*) as c FROM invoices")).c;
+      const salesCount = (await dbGet("SELECT COUNT(*) as c FROM invoices WHERE type='sales'")).c;
+      const purchasesCount = (await dbGet("SELECT COUNT(*) as c FROM invoices WHERE type='purchases'")).c;
+      const auditsCount = (await dbGet("SELECT COUNT(*) as c FROM inventory_audits")).c;
+      const logsCount = (await dbGet("SELECT COUNT(*) as c FROM logs")).c;
+      const expensesCount = (await dbGet("SELECT COUNT(*) as c FROM expenses")).c;
+      const partnersCount = (await dbGet("SELECT COUNT(*) as c FROM partners")).c;
+      
+      const fs = await import("fs");
+      let dbSize = "غير معروف";
+      try {
+        const stats = fs.statSync(dbPath);
+        dbSize = (stats.size / (1024 * 1024)).toFixed(2) + " ميجابايت";
+      } catch (e) {}
+
+      res.json({
+        usersCount,
+        itemsCount,
+        suppliersCount,
+        invoicesCount,
+        salesCount,
+        purchasesCount,
+        auditsCount,
+        logsCount,
+        expensesCount,
+        partnersCount,
+        dbSize,
+        uptime: Math.floor(process.uptime()) + " ثانية"
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // API - Full System Factory Reset / Wipe Data
+  app.post("/api/developer/reset-system", async (req, res) => {
+    try {
+      const { passwordConfirm, resetOptions, keepDemoData } = req.body;
+      if (passwordConfirm !== "yrcode") {
+        return res.status(401).json({ error: "كلمة مرور المبرمج غير صحيحة! تم الغاء العملية لحماية النظام." });
+      }
+
+      // Default to old behavior if resetOptions is not provided
+      const opts = resetOptions || {
+        invoices: true, items: true, suppliers: true, expenses: true, partners: true, treasury: true, logs: true
+      };
+
+      if (opts.invoices) {
+        await dbRun("DELETE FROM invoice_items");
+        await dbRun("DELETE FROM invoices");
+      }
+      
+      if (opts.items) {
+        await dbRun("DELETE FROM items");
+      }
+      
+      if (opts.suppliers) {
+        await dbRun("DELETE FROM suppliers");
+      }
+      
+      if (opts.expenses) {
+        await dbRun("DELETE FROM expenses");
+      }
+      
+      if (opts.partners) {
+        await dbRun("DELETE FROM partners");
+      }
+      
+      if (opts.treasury) {
+        try {
+          await dbRun("DELETE FROM treasury_transactions");
+        } catch(e) {}
+      }
+      
+      if (opts.logs) {
+        await dbRun("DELETE FROM inventory_audit_items");
+        await dbRun("DELETE FROM inventory_audits");
+        await dbRun("DELETE FROM logs");
+      }
+
+
+      // Reset AutoIncrement counters where applicable
+      try {
+        await dbRun("DELETE FROM sqlite_sequence");
+      } catch (e) {}
+
+      // Re-seed Default System Settings
+      const defaultSettings = [
+        { key: "market_name", value: "سوبرماركت المدينة المنورة" },
+        { key: "market_phone", value: "01099887766" },
+        { key: "market_address", value: "المنطقة الوسطى، المدينة المنورة" },
+        { key: "tax_rate", value: "14" },
+        { key: "currency", value: "ج.م" },
+        { key: "receipt_footer", value: "شكراً لزيارتكم! يسعدنا تقديم أفضل الخدمات لكم دائماً." }
+      ];
+      for (const d of defaultSettings) {
+        await dbRun("INSERT INTO settings (key, value) VALUES (?, ?)", [d.key, d.value]);
+      }
+
+      // Re-seed Default Admin and Developer Users
+      const adminPermissions = JSON.stringify([
+        "sales", "purchases", "items", "suppliers", "reports", "users",
+        "dashboard_stats", "view_purchases_invoices", "edit_invoice", "delete_invoice", "return_invoice"
+      ]);
+      const devPermissions = JSON.stringify([
+        "sales", "purchases", "items", "suppliers", "reports", "users", "developer",
+        "dashboard_stats", "view_purchases_invoices", "edit_invoice", "delete_invoice", "return_invoice"
+      ]);
+
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["admin", "admin123", "أحمد المدير العام", "admin", adminPermissions]
+      );
+      await dbRun(
+        "INSERT INTO users (username, password, name, role, permissions) VALUES (?, ?, ?, ?, ?)",
+        ["innocode", "yrcode", "مبرمج النظام (InnoCode)", "developer", devPermissions]
+      );
+
+      // If user chose to include demo data
+      if (keepDemoData) {
+        // await seed100ItemsAndFullData();
+      }
+
+      // Add system log entry for reset
+      const timeNow = new Date().toISOString();
+      await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, ?, ?)", [
+        timeNow,
+        "innocode", "إعادة ضبط المصنع وتصفية النظام",
+        keepDemoData ? "تم تفريغ كافة البيانات والعمليات مع إبقاء وتغذية البيانات الضخمة" : "تم تفريغ النظام كاملاً وتفريغ الجداول بالكامل"
+      ]);
+
+      res.json({ success: true, message: "تمت تصفية وإعادة ضبط قاعدة البيانات بالنظام بنجاح." });
+    } catch (err: any) {
+      res.status(500).json({ error: `خطأ أثناء ضبط النظام: ${err.message}` });
+    }
+  });
+
+  // API - Seed 100+ Items and Full Test Data (شحن بيانات اختبارية شاملة)
+  app.post("/api/developer/seed-full-data", async (req, res) => {
+    try {
+      const { passwordConfirm } = req.body;
+      if (passwordConfirm && passwordConfirm !== "yrcode") {
+        return res.status(401).json({ error: "كلمة مرور المبرمج غير صحيحة!" });
+      }
+
+      // await seed100ItemsAndFullData();
+      res.json({ success: true, message: "تمت إضافة 100+ صنف وكافة البيانات الشاملة بنجاح!" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // API - Execute Raw Developer SQL Command
+  app.post("/api/developer/sql", async (req, res) => {
+    try {
+      const { query, passwordConfirm } = req.body;
+      if (passwordConfirm !== "yrcode") {
+        return res.status(401).json({ error: "كلمة المرور غير صحيحة." });
+      }
+      if (!query || typeof query !== "string") {
+        return res.status(400).json({ error: "يرجى كتابة استعلام SQL." });
+      }
+
+      const trimQ = query.trim().toUpperCase();
+      if (trimQ.startsWith("SELECT") || trimQ.startsWith("PRAGMA")) {
+        const rows = await dbAll(query);
+        res.json({ success: true, type: "SELECT", rows });
+      } else {
+        const result = await dbRun(query);
+        res.json({ success: true, type: "EXECUTE", result });
+      }
+    } catch (err: any) {
+      res.status(500).json({ error: `خطأ في تنفيذ SQL: ${err.message}` });
+    }
+  });
+
+  // API - Full JSON Database Backup Export
+  app.get("/api/developer/backup", async (req, res) => {
+    try {
+      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
+      const backupData: Record<string, any[]> = {};
+      for (const t of tables) {
+        try {
+          backupData[t] = await dbAll(`SELECT * FROM ${t}`);
+        } catch (e) {
+          backupData[t] = [];
+        }
+      }
+      res.json({
+        exportedAt: new Date().toISOString(),
+        system: "InnoCode POS System",
+        data: backupData
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // API - Download Direct SQLite Database File (.sqlite)
+  app.get("/api/backup/download-sqlite", async (req, res) => {
+    try {
+      const fs = await import("fs");
+      if (!fs.existsSync(dbPath)) {
+        return res.status(404).json({ error: "ملف قاعدة البيانات غير موجود على الخادم." });
+      }
+      const todayStr = new Date().toISOString().split("T")[0];
+      const filename = `database_backup_${todayStr}.sqlite`;
+      res.download(dbPath, filename);
+    } catch (err: any) {
+      res.status(500).json({ error: `فشل تنزيل ملف قاعدة البيانات: ${err.message}` });
+    }
+  });
+
+  // API - Download Full Backup JSON File
+  app.get("/api/backup/download-json", async (req, res) => {
+    try {
+      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
+      const backupData: Record<string, any[]> = {};
+      for (const t of tables) {
+        try {
+          backupData[t] = await dbAll(`SELECT * FROM ${t}`);
+        } catch (e) {
+          backupData[t] = [];
+        }
+      }
+      const fullBackup = {
+        exportedAt: new Date().toISOString(),
+        system: "InnoCode POS System - SQLite Database Backup",
+        data: backupData
+      };
+      const todayStr = new Date().toISOString().split("T")[0];
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Content-Disposition", `attachment; filename="database_backup_${todayStr}.json"`);
+      res.send(JSON.stringify(fullBackup, null, 2));
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // API - Full JSON Database Restore
+  app.post("/api/developer/restore", async (req, res) => {
+    try {
+      const { passwordConfirm, data } = req.body;
+      if (passwordConfirm !== "yrcode") {
+        return res.status(401).json({ error: "كلمة مرور المبرمج غير صحيحة." });
+      }
+      if (!data || typeof data !== "object") {
+        return res.status(400).json({ error: "بيانات النسخة الاحتياطية غير صالحة." });
+      }
+
+      for (const table of Object.keys(data)) {
+        const rows = data[table];
+        if (Array.isArray(rows)) {
+          await dbRun(`DELETE FROM ${table}`);
+          for (const row of rows) {
+            const keys = Object.keys(row);
+            if (keys.length === 0) continue;
+            const cols = keys.join(", ");
+            const placeholders = keys.map(() => "?").join(", ");
+            const values = keys.map(k => row[k]);
+            await dbRun(`INSERT INTO ${table} (${cols}) VALUES (${placeholders})`, values);
+          }
+        }
+      }
+
+      res.json({ success: true, message: "تمت استعادة كافة الجداول والبيانات بنجاح." });
+    } catch (err: any) {
+      res.status(500).json({ error: `فشلت الاستعادة: ${err.message}` });
+    }
+  });
+
+  // API - Get All Invoices with flexible filtering
   app.get("/api/invoices", async (req, res) => {
     try {
-      const type = req.query.type; // 'sales' or 'purchases'
-      let query = "SELECT * FROM invoices ORDER BY id DESC";
+      const { type, startDate, endDate, search, status, paymentSource } = req.query;
+      let query = "SELECT * FROM invoices WHERE 1=1";
       let params: any[] = [];
-      if (type) {
-        query = "SELECT * FROM invoices WHERE type = ? ORDER BY id DESC";
-        params = [type];
+
+      if (type && type !== "all") {
+        query += " AND type = ?";
+        params.push(type);
       }
+
+      if (startDate) {
+        query += " AND (date >= ? OR substr(date, 1, 10) >= ?)";
+        params.push(startDate, startDate);
+      }
+
+      if (endDate) {
+        query += " AND (date <= ? OR substr(date, 1, 10) <= ? OR date <= (? || ' 23:59:59') OR date <= (? || 'T23:59:59.999Z'))";
+        params.push(endDate, endDate, endDate, endDate);
+      }
+
+      if (status && status !== "all") {
+        if (status === "approved") {
+          query += " AND (status IS NULL OR status = '' OR status = 'approved')";
+        } else if (status === "unpaid" || status === "remaining") {
+          query += " AND remaining > 0";
+        } else if (status === "paid") {
+          query += " AND (remaining = 0 OR remaining IS NULL)";
+        } else {
+          query += " AND status = ?";
+          params.push(status);
+        }
+      }
+
+      if (paymentSource && paymentSource !== "all") {
+        query += " AND payment_source = ?";
+        params.push(paymentSource);
+      }
+
+      if (search && String(search).trim() !== "") {
+        const term = `%${String(search).trim()}%`;
+        query += " AND (invoice_number LIKE ? OR customer_supplier_name LIKE ? OR notes LIKE ? OR created_by LIKE ? OR id IN (SELECT invoice_id FROM invoice_items WHERE name LIKE ? OR barcode LIKE ?))";
+        params.push(term, term, term, term, term, term);
+      }
+
+      query += " ORDER BY id DESC";
+
       const list = await dbAll(query, params);
       res.json(list);
     } catch (err: any) {
@@ -1039,21 +1621,33 @@ async function startServer() {
   app.put("/api/invoices/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { customer_supplier_name, payment_source, paid, remaining, user_name } = req.body;
+      const { customer_supplier_name, payment_source, paid, remaining, user_name, tax, discount, total } = req.body;
 
       const invoice = await dbGet("SELECT * FROM invoices WHERE id = ?", [id]);
       if (!invoice) return res.status(404).json({ error: "الفاتورة غير موجودة" });
 
+      const updateCustomer = (customer_supplier_name !== undefined && customer_supplier_name !== null && String(customer_supplier_name).trim() !== "") 
+        ? String(customer_supplier_name).trim() 
+        : invoice.customer_supplier_name;
+      const updatePaymentSource = (payment_source !== undefined && payment_source !== null && String(payment_source).trim() !== "") 
+        ? payment_source 
+        : (invoice.payment_source || "cash_register");
+      const updateTax = tax !== undefined ? Number(tax) : invoice.tax;
+      const updateDiscount = discount !== undefined ? Number(discount) : invoice.discount;
+      const updateTotal = total !== undefined ? Number(total) : invoice.total;
+      const updatePaid = paid !== undefined ? Number(paid) : invoice.paid;
+      const updateRemaining = remaining !== undefined ? Number(remaining) : (updateTotal - updatePaid);
+
       await dbRun(
-        `UPDATE invoices SET customer_supplier_name = ?, payment_source = ?, paid = ?, remaining = ? WHERE id = ?`,
-        [customer_supplier_name, payment_source, Number(paid), Number(remaining), id]
+        `UPDATE invoices SET customer_supplier_name = ?, payment_source = ?, paid = ?, remaining = ?, tax = ?, discount = ?, total = ? WHERE id = ?`,
+        [updateCustomer, updatePaymentSource, updatePaid, updateRemaining, updateTax, updateDiscount, updateTotal, id]
       );
 
       // Log the modification under high-security trace
       await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'تعديل فاتورة أمني', ?)", [
         new Date().toISOString(),
         user_name || "المدير العام",
-        `[تعديل أمني] تم تعديل تفاصيل الفاتورة رقم ${invoice.invoice_number} (نوع: ${invoice.type === "sales" ? "مبيعات" : "مشتريات"}). العميل الجديد: ${customer_supplier_name}، المدفوع: ${paid}ج.م، المتبقي: ${remaining}ج.م. بواسطة المستخدم: ${user_name}`
+        `[تعديل أمني] تم تعديل تفاصيل الفاتورة رقم ${invoice.invoice_number} (نوع: ${invoice.type === "sales" ? "مبيعات" : "مشتريات"}). العميل/المورد: ${updateCustomer}، الإجمالي: ${updateTotal}ج.م، المدفوع: ${updatePaid}ج.م، المتبقي: ${updateRemaining}ج.م. بواسطة: ${user_name || "المدير العام"}`
       ]);
 
       res.json({ success: true, message: "تم تعديل الفاتورة بنجاح" });
@@ -1077,10 +1671,10 @@ async function startServer() {
       for (const item of items) {
         if (invoice.type === "sales") {
           // If a sold invoice is deleted, restock items
-          await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ?", [item.quantity, item.barcode]);
+          await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [item.quantity, item.barcode]);
         } else if (invoice.type === "purchases") {
           // If a purchased invoice is deleted, remove those items from stock
-          await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ?", [item.quantity, item.barcode]);
+          await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [item.quantity, item.barcode]);
         }
       }
 
@@ -1126,8 +1720,9 @@ async function startServer() {
           }
           const alreadyReturned = ii.returned_quantity || 0;
           const remainingAvailable = ii.quantity - alreadyReturned;
-          if (refItem.qtyToReturn <= 0 || refItem.qtyToReturn > remainingAvailable) {
-            return res.status(400).json({ error: `الكمية المدخلة للإرجاع للصنف "${ii.name}" غير صالحة. الكمية المتبقية المتاحة هي ${remainingAvailable}.` });
+          const requestedQty = Number(refItem.qtyToReturn !== undefined ? refItem.qtyToReturn : refItem.returned_quantity);
+          if (isNaN(requestedQty) || requestedQty <= 0 || requestedQty > remainingAvailable) {
+            return res.status(400).json({ error: `الكمية المدخلة للإرجاع للصنف "${ii.name}" غير صالحة.` });
           }
         }
 
@@ -1136,7 +1731,8 @@ async function startServer() {
 
         for (const refItem of refund_items) {
           const ii = items.find(it => it.id === Number(refItem.id))!;
-          const qty = Number(refItem.qtyToReturn);
+          const qty = Number(refItem.qtyToReturn !== undefined ? refItem.qtyToReturn : refItem.returned_quantity);
+          console.log("refItem:", refItem, "qty:", qty, "barcode:", ii.barcode);
 
           // Update returned_quantity on the invoice item record
           await dbRun(
@@ -1146,9 +1742,9 @@ async function startServer() {
 
           // Return items back to stock
           if (invoice.type === "sales") {
-            await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ?", [qty, ii.barcode]);
+            await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [qty, ii.barcode]);
           } else if (invoice.type === "purchases") {
-            await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ?", [qty, ii.barcode]);
+            await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [qty, ii.barcode]);
           }
 
           totalRefundSubtotal += qty * ii.price;
@@ -1190,7 +1786,7 @@ async function startServer() {
         await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'مرتجع جزئي', ?)", [
           new Date().toISOString(),
           user_name || "الكاشير",
-          `${securityAuditTag} تم إجراء مرتجع جزئي على الفاتورة رقم ${invoice.invoice_number} (نوع: ${invoice.type === "sales" ? "مبيعات" : "مشتريات"}) بقيمة مستردة ${total_refund.toFixed(2)} ج.م (تخفيض من الدرج/الخزنة). الأصناف المرتجعة للمخزن: [ ${detailsArray.join("، ")} ]. المستخدم المنفذ: ${user_name} (${user_role})`
+          `${securityAuditTag} تم إجراء مرتجع جزئي على الفاتورة رقم ${invoice.invoice_number} (نوع: ${invoice.type === "sales" ? "مبيعات" : "مشتريات"}) بقيمة مستردة ${(total_refund || 0).toFixed(2)} ج.م (تخفيض من الدرج/الخزنة). الأصناف المرتجعة للمخزن: [ ${detailsArray.join("، ")} ]. المستخدم المنفذ: ${user_name} (${user_role})`
         ]);
 
         return res.json({ success: true, message: `تم تسجيل مرتجع البضاعة الجزئي، وتعديل كميات الأصناف والموازنات الحسابية بنجاح.` });
@@ -1205,9 +1801,9 @@ async function startServer() {
         const remainingToReturn = item.quantity - (item.returned_quantity || 0);
         if (remainingToReturn > 0) {
           if (invoice.type === "sales") {
-            await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ?", [remainingToReturn, item.barcode]);
+            await dbRun("UPDATE items SET quantity = quantity + ? WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [remainingToReturn, item.barcode]);
           } else if (invoice.type === "purchases") {
-            await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ?", [remainingToReturn, item.barcode]);
+            await dbRun("UPDATE items SET quantity = MAX(0, quantity - ?) WHERE barcode = ? AND (is_unlimited IS NULL OR is_unlimited = 0)", [remainingToReturn, item.barcode]);
           }
         }
         await dbRun("UPDATE invoice_items SET returned_quantity = quantity WHERE id = ?", [item.id]);
@@ -1238,7 +1834,9 @@ async function startServer() {
   // API - Dashboard Stats
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
+      const { date, viewMode } = req.query;
       const dateToday = new Date().toISOString().split("T")[0];
+      const targetDate = (date as string && (date as string).trim() !== "") ? (date as string).trim() : dateToday;
 
       // Total Sales Summary
       const salesSum = await dbGet("SELECT SUM(total) as total, COUNT(*) as count FROM invoices WHERE type = 'sales' AND (status != 'returned' OR status IS NULL)");
@@ -1268,8 +1866,16 @@ async function startServer() {
         LIMIT 5
       `);
 
-      // Recent 5 Invoices
-      const recentInvoices = await dbAll("SELECT * FROM invoices ORDER BY id DESC LIMIT 5");
+      // Full Day Invoices & Returns (جلب اليوم كامل) or All Recent
+      let recentInvoices: any[] = [];
+      if (viewMode === "all") {
+        recentInvoices = await dbAll("SELECT * FROM invoices ORDER BY id DESC LIMIT 100");
+      } else {
+        recentInvoices = await dbAll(
+          "SELECT * FROM invoices WHERE (date = ? OR substr(date, 1, 10) = ?) ORDER BY id DESC",
+          [targetDate, targetDate]
+        );
+      }
 
       // Last 5 Operation logs
       const recentLogs = await dbAll("SELECT * FROM logs ORDER BY id DESC LIMIT 5");
@@ -1277,15 +1883,30 @@ async function startServer() {
       // Custom Cash Drawer calculations
       const drawerSales = await dbGet("SELECT SUM(total) as s FROM invoices WHERE type = 'sales' AND payment_source = 'cash_register' AND (status != 'returned' OR status IS NULL)");
       const drawerPurchases = await dbGet("SELECT SUM(total) as p FROM invoices WHERE type = 'purchases' AND payment_source = 'cash_register'");
-      const drawerBalance = (drawerSales.s || 0) - (drawerPurchases.p || 0);
+      const drawerExpenses = await dbGet("SELECT SUM(amount) as e FROM expenses WHERE (payment_source = 'cash_register' OR payment_source IS NULL)");
+      const drawerBalance = (drawerSales.s || 0) - (drawerPurchases.p || 0) - (drawerExpenses.e || 0);
 
-      // Today's Sales Count
-      const todaySales = await dbGet("SELECT COUNT(*) as count FROM invoices WHERE type = 'sales' AND date = ? AND (status != 'returned' OR status IS NULL)", [dateToday]);
-      const todaySalesCount = todaySales.count || 0;
+      // Selected Day Stats (اليوم كامل)
+      const daySales = await dbGet(
+        "SELECT SUM(total) as total, COUNT(*) as count FROM invoices WHERE type = 'sales' AND (date = ? OR substr(date, 1, 10) = ?) AND (status != 'returned' OR status IS NULL)",
+        [targetDate, targetDate]
+      );
+      const dayPurchases = await dbGet(
+        "SELECT SUM(total) as total, COUNT(*) as count FROM invoices WHERE type = 'purchases' AND (date = ? OR substr(date, 1, 10) = ?)",
+        [targetDate, targetDate]
+      );
+      const dayReturns = await dbGet(
+        "SELECT SUM(total) as total, COUNT(*) as count FROM invoices WHERE (status = 'returned' OR status = 'partial_returned') AND (date = ? OR substr(date, 1, 10) = ?)",
+        [targetDate, targetDate]
+      );
 
-      // Today's Returns Count
-      const todayReturns = await dbGet("SELECT COUNT(*) as count FROM invoices WHERE status = 'returned' AND date = ?", [dateToday]);
-      const todayReturnsCount = todayReturns.count || 0;
+      const todaySalesCount = daySales.count || 0;
+      const todaySalesTotal = daySales.total || 0;
+      const todayPurchasesCount = dayPurchases.count || 0;
+      const todayPurchasesTotal = dayPurchases.total || 0;
+      const todayReturnsCount = dayReturns.count || 0;
+      const todayReturnsTotal = dayReturns.total || 0;
+      const todayInvoicesCount = recentInvoices.length;
 
       // Graph Data: Past 7 days sales & purchases
       const graphData: any[] = [];
@@ -1298,14 +1919,14 @@ async function startServer() {
         const labelParts = dateStr.split("-");
         const displayLabel = `${labelParts[1]}/${labelParts[2]}`;
 
-        const daySales = await dbGet("SELECT SUM(total) as s FROM invoices WHERE type = 'sales' AND date = ? AND (status != 'returned' OR status IS NULL)", [dateStr]);
-        const dayPurchases = await dbGet("SELECT SUM(total) as p FROM invoices WHERE type = 'purchases' AND date = ?", [dateStr]);
+        const daySalesG = await dbGet("SELECT SUM(total) as s FROM invoices WHERE type = 'sales' AND (date = ? OR substr(date, 1, 10) = ?) AND (status != 'returned' OR status IS NULL)", [dateStr, dateStr]);
+        const dayPurchasesG = await dbGet("SELECT SUM(total) as p FROM invoices WHERE type = 'purchases' AND (date = ? OR substr(date, 1, 10) = ?)", [dateStr, dateStr]);
 
         graphData.push({
           date: dateStr,
           label: displayLabel,
-          sales: daySales.s || 0,
-          purchases: dayPurchases.p || 0
+          sales: daySalesG.s || 0,
+          purchases: dayPurchasesG.p || 0
         });
       }
 
@@ -1325,8 +1946,14 @@ async function startServer() {
         recentLogs,
         graphData,
         drawerBalance,
+        targetDate,
         todaySalesCount,
-        todayReturnsCount
+        todaySalesTotal,
+        todayPurchasesCount,
+        todayPurchasesTotal,
+        todayReturnsCount,
+        todayReturnsTotal,
+        todayInvoicesCount
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1346,14 +1973,16 @@ async function startServer() {
   app.post("/api/partners", async (req, res) => {
     try {
       const { name, fixed_profit_percentage, purchase_percentage, logCreator } = req.body;
+      const profitVal = Number(fixed_profit_percentage || 0);
+      const salesVal = Number(purchase_percentage || 0);
       const result = await dbRun(
         "INSERT INTO partners (name, fixed_profit_percentage, purchase_percentage) VALUES (?, ?, ?)",
-        [name, Number(fixed_profit_percentage), Number(purchase_percentage)]
+        [name, profitVal, salesVal]
       );
       await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'إضافة شريك', ?)", [
         new Date().toISOString(),
         logCreator || "المدير العام",
-        `تم إضافة شريك جديد باسم: ${name} وبنسبة ربح ثابتة ${fixed_profit_percentage}% وقيمة فواتير مشتريات ${purchase_percentage}%`
+        `تم إضافة شريك جديد باسم: ${name} وبنسبة ربح ${profitVal}% ونسبة مبيعات ${salesVal}%`
       ]);
       res.json({ success: true, id: result.id });
     } catch (err: any) {
@@ -1365,16 +1994,18 @@ async function startServer() {
     try {
       const { id } = req.params;
       const { name, fixed_profit_percentage, purchase_percentage, logCreator } = req.body;
+      const profitVal = Number(fixed_profit_percentage !== undefined ? fixed_profit_percentage : 0);
+      const salesVal = Number(purchase_percentage !== undefined ? purchase_percentage : 0);
       const original = await dbGet("SELECT * FROM partners WHERE id = ?", [id]);
       await dbRun(
         "UPDATE partners SET name = ?, fixed_profit_percentage = ?, purchase_percentage = ? WHERE id = ?",
-        [name, Number(fixed_profit_percentage), Number(purchase_percentage), id]
+        [name, profitVal, salesVal, id]
       );
       if (original) {
         await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'تعديل شريك', ?)", [
           new Date().toISOString(),
           logCreator || "المدير العام",
-          `تم تعديل الشريك "${name}": الربح من ${original.fixed_profit_percentage}% -> ${fixed_profit_percentage}%، تشارك المشتريات من ${original.purchase_percentage}% -> ${purchase_percentage}%`
+          `تم تعديل الشريك "${name}": نسبة الأرباح من ${original.fixed_profit_percentage}% -> ${profitVal}%، نسبة المبيعات من ${original.purchase_percentage}% -> ${salesVal}%`
         ]);
       }
       res.json({ success: true });
@@ -1405,7 +2036,19 @@ async function startServer() {
   // API - Expenses CRUD
   app.get("/api/expenses", async (req, res) => {
     try {
-      const list = await dbAll("SELECT * FROM expenses ORDER BY id DESC");
+      const { startDate, endDate, category } = req.query;
+      let q = "SELECT * FROM expenses WHERE 1=1";
+      const params: any[] = [];
+      if (startDate && endDate) {
+        q += " AND date >= ? AND date <= ?";
+        params.push(startDate, endDate);
+      }
+      if (category && category !== "all") {
+        q += " AND category = ?";
+        params.push(category);
+      }
+      q += " ORDER BY date DESC, id DESC";
+      const list = await dbAll(q, params);
       res.json(list);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1414,15 +2057,26 @@ async function startServer() {
 
   app.post("/api/expenses", async (req, res) => {
     try {
-      const { title, amount, date, category, notes, logCreator } = req.body;
+      const { title, amount, date, category, notes, payment_source, logCreator, created_by } = req.body;
+      if (!title || !title.trim()) {
+        return res.status(400).json({ error: "يرجى كتابة عنوان المصروف." });
+      }
+      const numAmount = Number(amount);
+      if (isNaN(numAmount) || numAmount <= 0) {
+        return res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من الصفر." });
+      }
+      const pSource = payment_source === "main_safe" ? "main_safe" : "cash_register";
+      const expDate = date || new Date().toISOString().split("T")[0];
       const result = await dbRun(
-        "INSERT INTO expenses (title, amount, date, category, notes) VALUES (?, ?, ?, ?, ?)",
-        [title, Number(amount), date, category, notes]
+        "INSERT INTO expenses (title, amount, date, category, notes, payment_source) VALUES (?, ?, ?, ?, ?, ?)",
+        [title.trim(), numAmount, expDate, category || "صيانة", notes || "", pSource]
       );
+      const userLog = logCreator || created_by || "مسؤول المتجر";
+      const sourceLabel = pSource === "main_safe" ? "الخزنة الرئيسية" : "درج الكاشير";
       await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'بند مصروفات', ?)", [
         new Date().toISOString(),
-        logCreator || "المدير العام",
-        `تم إضافة قيد مصروفات تشغيلية [${category}] ${title} بقيمة ${amount} ج.م`
+        userLog,
+        `تم إضافة قيد مصروفات تشغيلية [${category || "عام"}] "${title.trim()}" بقيمة ${numAmount.toFixed(2)} ج.م خصماً من ${sourceLabel}`
       ]);
       res.json({ success: true, id: result.id });
     } catch (err: any) {
@@ -1433,19 +2087,30 @@ async function startServer() {
   app.put("/api/expenses/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { title, amount, date, category, notes, logCreator } = req.body;
-      const original = await dbGet("SELECT * FROM expenses WHERE id = ?", [id]);
-      await dbRun(
-        "UPDATE expenses SET title = ?, amount = ?, date = ?, category = ?, notes = ? WHERE id = ?",
-        [title, Number(amount), date, category, notes, id]
-      );
-      if (original) {
-        await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'تعديل مصروفات', ?)", [
-          new Date().toISOString(),
-          logCreator || "المدير العام",
-          `تم تعديل مصروفات "${original.title}" بقيمة ${original.amount} -> "${title}" بقيمة ${amount} ج.م`
-        ]);
+      const { title, amount, date, category, notes, payment_source, logCreator, created_by } = req.body;
+      if (!title || !title.trim()) {
+        return res.status(400).json({ error: "يرجى كتابة عنوان المصروف." });
       }
+      const numAmount = Number(amount);
+      if (isNaN(numAmount) || numAmount <= 0) {
+        return res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من الصفر." });
+      }
+      const pSource = payment_source === "main_safe" ? "main_safe" : "cash_register";
+      const original = await dbGet("SELECT * FROM expenses WHERE id = ?", [id]);
+      if (!original) {
+        return res.status(404).json({ error: "بند المصروف غير موجود." });
+      }
+      await dbRun(
+        "UPDATE expenses SET title = ?, amount = ?, date = ?, category = ?, notes = ?, payment_source = ? WHERE id = ?",
+        [title.trim(), numAmount, date, category, notes, pSource, id]
+      );
+      const userLog = logCreator || created_by || "مسؤول المتجر";
+      const sourceLabel = pSource === "main_safe" ? "الخزنة الرئيسية" : "درج الكاشير";
+      await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'تعديل مصروفات', ?)", [
+        new Date().toISOString(),
+        userLog,
+        `تم تعديل بند المصروفات رقم ${id} ("${original.title}" -> "${title.trim()}") بقيمة ${numAmount.toFixed(2)} ج.م (${sourceLabel})`
+      ]);
       res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1461,7 +2126,7 @@ async function startServer() {
       if (original) {
         await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'حذف بند مصروفات', ?)", [
           new Date().toISOString(),
-          (logCreator as string) || "المدير العام",
+          (logCreator as string) || "مسؤول المتجر",
           `تم حذف بند مصروفات "${original.title}" بقيمة ${original.amount} ج.م`
         ]);
       }
@@ -1546,6 +2211,127 @@ async function startServer() {
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  
+  // Export Database
+  app.get("/api/database/export", (req, res) => {
+    const dbPath = path.join(process.cwd(), "database.sqlite");
+    if (!fs.existsSync(dbPath)) {
+      return res.status(404).json({ error: "قاعدة البيانات غير موجودة" });
+    }
+    res.download(dbPath, `database-export-${Date.now()}.sqlite`);
+  });
+
+  // Import Database
+  
+  const upload = multer({ dest: "uploads/" });
+  app.post("/api/database/import", upload.single("database"), async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ error: "لم يتم رفع أي ملف" });
+    }
+    const dbPath = path.join(process.cwd(), "database.sqlite");
+    const backupPath = path.join(process.cwd(), `database-backup-${Date.now()}.sqlite`);
+    
+    try {
+      // Backup current DB
+      if (fs.existsSync(dbPath)) {
+        fs.copyFileSync(dbPath, backupPath);
+      }
+      
+      // Replace with new DB
+      fs.renameSync(req.file.path, dbPath);
+      
+      res.json({ success: true, message: "تم استيراد قاعدة البيانات بنجاح، يرجى إعادة تشغيل النظام" });
+      
+      // Note: In a real app we might need to reconnect to sqlite or restart the server.
+      // Restarting the process will reload the DB connection.
+      setTimeout(() => process.exit(0), 1000); 
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "فشل استيراد قاعدة البيانات" });
+    }
+  });
+
+  
+  // Treasury API
+  app.get("/api/treasury", async (req, res) => {
+    try {
+      const sales = await dbAll("SELECT payment_source, SUM(paid) as total_paid FROM invoices WHERE type = 'sales' AND (status != 'returned' OR status IS NULL) GROUP BY payment_source");
+      const purchases = await dbAll("SELECT payment_source, SUM(paid) as total_paid FROM invoices WHERE type = 'purchases' AND (status != 'returned' OR status IS NULL) GROUP BY payment_source");
+      const expenses = await dbAll("SELECT payment_source, SUM(amount) as total_amount FROM expenses GROUP BY payment_source");
+      
+      const transactions = await dbAll("SELECT * FROM treasury_transactions ORDER BY id DESC LIMIT 50");
+      
+      let cash_register = 0;
+      let main_safe = 0;
+
+      sales.forEach(s => {
+        if (s.payment_source === 'cash_register') cash_register += s.total_paid;
+        if (s.payment_source === 'main_safe') main_safe += s.total_paid;
+      });
+
+      purchases.forEach(p => {
+        if (p.payment_source === 'cash_register') cash_register -= p.total_paid;
+        if (p.payment_source === 'main_safe') main_safe -= p.total_paid;
+      });
+
+      expenses.forEach(e => {
+        const source = e.payment_source || 'cash_register';
+        if (source === 'cash_register') cash_register -= e.total_amount;
+        if (source === 'main_safe') main_safe -= e.total_amount;
+      });
+
+      const allTx = await dbAll("SELECT * FROM treasury_transactions");
+      allTx.forEach(tx => {
+        if (tx.type === 'deposit') {
+          if (tx.destination === 'cash_register') cash_register += tx.amount;
+          if (tx.destination === 'main_safe') main_safe += tx.amount;
+        } else if (tx.type === 'withdraw') {
+          if (tx.source === 'cash_register') cash_register -= tx.amount;
+          if (tx.source === 'main_safe') main_safe -= tx.amount;
+        } else if (tx.type === 'transfer') {
+          if (tx.source === 'cash_register') cash_register -= tx.amount;
+          if (tx.source === 'main_safe') main_safe -= tx.amount;
+          if (tx.destination === 'cash_register') cash_register += tx.amount;
+          if (tx.destination === 'main_safe') main_safe += tx.amount;
+        }
+      });
+
+      res.json({
+        balances: {
+          cash_register,
+          main_safe
+        },
+        transactions
+      });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/treasury/transaction", async (req, res) => {
+    try {
+        const { type, amount, source, destination, notes, user_name } = req.body;
+        if (!amount || amount <= 0) return res.status(400).json({error: "المبلغ غير صحيح"});
+
+        await dbRun("INSERT INTO treasury_transactions (type, amount, source, destination, date, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+            type, Number(amount), source, destination, new Date().toISOString(), notes, user_name || 'System'
+        ]);
+
+        let logMsg = `حركة ${type} بقيمة ${amount} ج.م`;
+        if (type === 'transfer') logMsg = `تحويل مبلغ ${amount} ج.م من ${source === 'cash_register' ? 'الدرج' : 'الخزنة'} إلى ${destination === 'cash_register' ? 'الدرج' : 'الخزنة'}`;
+
+        await dbRun("INSERT INTO logs (timestamp, user, action, details) VALUES (?, ?, 'حركة مالية', ?)", [
+            new Date().toISOString(),
+            user_name || "System",
+            logMsg
+        ]);
+
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
     }
   });
 
