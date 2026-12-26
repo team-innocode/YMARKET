@@ -20,11 +20,13 @@ async function startServer() {
   const updateUploadDir = path.join(updatesDir, "incoming");
   const activeUpdateDir = path.join(updatesDir, "active");
   const rollbackDir = path.join(updatesDir, "rollback");
+  const databaseUploadDir = path.join(dataDir, "uploads");
 
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(publicDir, { recursive: true });
   fs.mkdirSync(updateUploadDir, { recursive: true });
   fs.mkdirSync(rollbackDir, { recursive: true });
+  fs.mkdirSync(databaseUploadDir, { recursive: true });
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
@@ -2573,7 +2575,7 @@ async function startServer() {
 
   // Import Database
   
-  const upload = multer({ dest: "uploads/" });
+  const upload = multer({ dest: databaseUploadDir });
   app.post("/api/database/import", upload.single("database"), async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: "لم يتم رفع أي ملف" });
