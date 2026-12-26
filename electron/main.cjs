@@ -1,11 +1,20 @@
 const { app, BrowserWindow, Menu } = require("electron");
 const { spawn } = require("child_process");
 const http = require("http");
+const fs = require("fs");
 const path = require("path");
 
 app.setAppUserModelId("com.innocode.ymarket");
 Menu.setApplicationMenu(null);
 let localServer;
+
+function getBackupDirectory() {
+  for (const drive of ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]) {
+    const root = `${drive}:\\`;
+    if (fs.existsSync(root)) return path.join(root, "YMARKET-Backups");
+  }
+  return path.join(app.getPath("userData"), "backups");
+}
 
 function startLocalServer() {
   const serverPath = path.join(__dirname, "..", "dist", "server.cjs");
@@ -20,6 +29,7 @@ function startLocalServer() {
       YMARKET_DATA_DIR: dataDir,
       YMARKET_PUBLIC_DIR: publicDir,
       YMARKET_DIST_DIR: path.join(__dirname, "..", "dist"),
+      YMARKET_BACKUP_DIR: getBackupDirectory(),
     },
     windowsHide: true,
     stdio: "ignore",
@@ -57,7 +67,8 @@ function createWindow() {
     },
   });
 
-  window.loadURL("http://127.0.0.1:3000");
+  const developerLaunch = process.argv.includes("--developer") ? "?developer=1" : "";
+  window.loadURL(`http://127.0.0.1:3000/${developerLaunch}`);
 }
 
 app.whenReady().then(async () => {
