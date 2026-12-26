@@ -1,155 +1,234 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600;800&family=Inter:wght@400;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Cairo", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Courier New", Courier, monospace;
+  --font-mono: "JetBrains Mono", "Courier New", Courier, monospace;
 
-  /* Overrides for background and cards */
+  /* INNOCODE Enterprise Color Palette */
+  --color-innocode-bg: #b2b7af;
+  --color-innocode-panel: #c3c6bb;
+  --color-innocode-secondary: #222222;
+  
+  /* Text Colors */
+  --color-innocode-black: #000000;
+  --color-innocode-dark: #222222;
+  --color-innocode-mid: #444444;
+  --color-innocode-muted: #555555;
+  --color-innocode-subtle: #777777;
+
+  /* Strict Flat Palette Overrides */
   --color-white: #c3c6bb;
-  --color-slate-50: #b6b7af;
-  --color-gray-50: #b6b7af;
+  --color-slate-50: #b2b7af;
+  --color-gray-50: #b2b7af;
   
-  /* Borders and slight hovers */
-  --color-slate-100: #a9aa9d;
-  --color-slate-200: #9a9b8e;
-  
-  /* Subtle Text / Icons */
-  --color-slate-300: #999999;
-  --color-slate-400: #555555;
-  
-  /* Medium Text */
+  --color-slate-100: #b8bcb2;
+  --color-slate-200: #888888;
+  --color-slate-300: #777777;
+  --color-slate-400: #666666;
   --color-slate-500: #555555;
-  --color-slate-600: #555555;
-  
-  /* Primary Text / Secondary Color */
+  --color-slate-600: #444444;
   --color-slate-700: #222222;
   --color-slate-800: #222222;
   --color-slate-900: #222222;
-  --color-slate-950: #222222;
+  --color-slate-950: #000000;
 
-  --color-black: #111111;
+  --color-gray-100: #b8bcb2;
+  --color-gray-200: #888888;
+  --color-gray-300: #777777;
+  --color-gray-400: #555555;
+  --color-gray-500: #444444;
+  --color-gray-600: #222222;
 
-  /* Force Contextual Colors to match visual identity */
-  --color-red-50: #b6b7af;
-  --color-red-100: #a9aa9d;
-  --color-red-200: #9a9b8e;
-  --color-red-400: #555555;
-  --color-red-500: #555555;
-  --color-red-600: #222222;
-  --color-red-700: #222222;
-  --color-red-800: #222222;
+  --color-black: #000000;
 
-  --color-green-50: #b6b7af;
-  --color-green-100: #a9aa9d;
-  --color-green-200: #9a9b8e;
-  --color-green-400: #555555;
-  --color-green-500: #555555;
-  --color-green-600: #222222;
-  --color-green-700: #222222;
-  --color-green-800: #222222;
+  --color-red-50: #c3c6bb;
+  --color-red-100: #b8bcb2;
+  --color-red-200: #222222;
+  --color-red-500: #222222;
+  --color-red-600: #000000;
 
-  --color-yellow-50: #b6b7af;
-  --color-yellow-100: #a9aa9d;
-  --color-yellow-200: #9a9b8e;
-  --color-yellow-400: #555555;
-  --color-yellow-500: #555555;
-  --color-yellow-600: #222222;
-  --color-yellow-700: #222222;
-  --color-yellow-800: #222222;
+  --color-green-50: #c3c6bb;
+  --color-green-100: #b8bcb2;
+  --color-green-200: #222222;
+  --color-green-500: #222222;
 
-  --color-indigo-50: #b6b7af;
-  --color-indigo-100: #a9aa9d;
-  --color-indigo-200: #9a9b8e;
-  --color-indigo-400: #555555;
-  --color-indigo-500: #555555;
-  --color-indigo-600: #222222;
-  --color-indigo-700: #222222;
+  --color-yellow-50: #c3c6bb;
+  --color-yellow-100: #b8bcb2;
+  --color-yellow-200: #222222;
+  --color-yellow-500: #222222;
 
-  --color-blue-50: #b6b7af;
-  --color-blue-100: #a9aa9d;
-  --color-blue-200: #9a9b8e;
-  --color-blue-400: #555555;
-  --color-blue-500: #555555;
-  --color-blue-600: #222222;
-  --color-blue-700: #222222;
-  --color-blue-800: #222222;
-
-  --color-teal-50: #b6b7af;
-  --color-teal-100: #a9aa9d;
-  --color-teal-200: #9a9b8e;
-  --color-teal-400: #555555;
-  --color-teal-500: #555555;
-  --color-teal-600: #222222;
-  --color-teal-700: #222222;
-  --color-teal-800: #222222;
-
-  --color-orange-50: #b6b7af;
-  --color-orange-100: #a9aa9d;
-  --color-orange-200: #9a9b8e;
-  --color-orange-400: #555555;
-  --color-orange-500: #555555;
-  --color-orange-600: #222222;
-  --color-orange-700: #222222;
-  --color-orange-800: #222222;
-
-  --color-gray-100: #a9aa9d;
-  --color-gray-200: #9a9b8e;
+  --color-blue-50: #c3c6bb;
+  --color-blue-100: #b8bcb2;
+  --color-blue-200: #222222;
+  --color-blue-500: #222222;
 }
 
-body {
+/* Strict Global Reset for Enterprise Design System */
+*, *::before, *::after {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  box-sizing: border-box;
+}
+
+html, body {
   font-family: var(--font-sans);
-  background-color: var(--color-slate-50);
-  color: var(--color-slate-900);
+  background-color: #b2b7af;
+  color: #222222;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Scrollbar customization */
+/* Responsive Table & Scroll Wrappers */
+.responsive-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent inputs and controls from causing horizontal overflow */
+input, select, textarea, button {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Fluid Media & SVGs */
+img, svg, video, iframe, canvas {
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+}
+
+/* Text Wrapping & Overflow Safe Rules */
+p, h1, h2, h3, h4, h5, h6, span, label, td, th {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.break-words-all {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Modal Responsive Dialog Rules */
+.responsive-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  overflow-y: auto;
+}
+
+.responsive-modal-dialog {
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  overflow-y: auto;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+/* Industrial Technical Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #b2b7af;
+  border-left: 1px solid #888888;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-slate-400);
-  border-radius: 10px;
+  background: #222222;
+  border-radius: 0px !important;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-slate-600);
+  background: #000000;
 }
 
-/* Global inputs consistency */
-input, select, textarea {
-  background-color: var(--color-white);
-  color: var(--color-slate-900);
-  border-color: var(--color-slate-200);
+/* Enterprise Inputs and Controls Focus Rules */
+input, select, textarea, button {
+  border-radius: 0px !important;
+  font-family: var(--font-sans);
 }
 
-/* Printable invoice rules */
+input:focus, select:focus, textarea:focus {
+  outline: 1px solid #222222 !important;
+  outline-offset: -1px;
+}
+
+/* Table rules */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  border-bottom: 1px solid #888888;
+}
+
+/* Printable receipt rules */
 @media print {
-  body * {
+  body.printing-receipt * {
     visibility: hidden;
   }
-  .printable-receipt, .printable-receipt * {
+  body.printing-receipt .printable-receipt, body.printing-receipt .printable-receipt *,
+  body.printing-receipt .printable-a4-report, body.printing-receipt .printable-a4-report * {
     visibility: visible;
   }
-  .printable-receipt {
+  body.printing-receipt .printable-receipt {
     position: absolute;
     left: 0;
     top: 0;
     width: 80mm;
     padding: 2mm;
-    background: white;
-    color: black;
+    background: #ffffff;
+    color: #000000;
     font-size: 11px;
     direction: rtl;
+    border: 1px solid #000000;
   }
-  .no-print {
+  body.printing-receipt .printable-a4-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 20px;
+    background: #ffffff;
+    color: #000000;
+    direction: rtl;
+    border: none;
+  }
+  
+  body:not(.printing-receipt) .no-print {
     display: none !important;
   }
-}
+  
+  body:not(.printing-receipt) {
+    background-color: white !important;
+  }
 
+  body:not(.printing-receipt) html, 
+  body:not(.printing-receipt) body, 
+  body:not(.printing-receipt) #root, 
+  body:not(.printing-receipt) #app-container, 
+  body:not(.printing-receipt) #app-main-viewport, 
+  body:not(.printing-receipt) #app-viewport-inner {
+    height: auto !important;
+    overflow: visible !important;
+    max-height: none !important;
+    display: block !important;
+  }
+}
