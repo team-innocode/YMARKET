@@ -2,22 +2,18 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   ShoppingCart,
   Search,
-  Plus,
   Trash2,
   Printer,
-  User,
   Barcode,
   X,
-  CreditCard,
-  Percent,
-  Calculator,
-  RefreshCw,
   Wallet,
   AlertTriangle,
   CheckCircle,
   Pause,
-  Clock,
-  Monitor
+  Monitor,
+  Download,
+  ExternalLink,
+  Keyboard
 } from "lucide-react";
 import { Item, InvoiceItem, User as LoggedUser } from "../types";
 
@@ -35,12 +31,14 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   // Local Persistent Settings
   const [marketName, setMarketName] = useState(() => localStorage.getItem("supermarket_market_name") || "سوبرماركت المدينة المضيئة");
   const [marketPhone, setMarketPhone] = useState(() => localStorage.getItem("supermarket_market_phone") || "01099887766");
-  const [taxRate, setTaxRate] = useState(() => Number(localStorage.getItem("supermarket_tax_rate") ?? "14"));
+  const [taxRate, setTaxRate] = useState(() => Number(localStorage.getItem("supermarket_tax_rate") ?? "0"));
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "instapay" | "visa" | "vodafone">("cash");
 
   // Image Saving indicators
   const [isSavingImage, setIsSavingImage] = useState(false);
   const [imageSavedStatus, setImageSavedStatus] = useState("");
+  const [savedImageUrl, setSavedImageUrl] = useState("");
+  const [savedFilename, setSavedFilename] = useState("");
 
   // Search
   const [searchQuery, setSearchQuery] = useState("");
@@ -53,6 +51,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   
   // Calculations
   const [discount, setDiscount] = useState(0);
+  const [discountPercent, setDiscountPercent] = useState<number | string>(0);
   const [paid, setPaid] = useState(0);
 
   // States
@@ -61,17 +60,85 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const [success, setSuccess] = useState("");
   const [printedInvoiceId, setPrintedInvoiceId] = useState<any>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [showShortcutsPopover, setShowShortcutsPopover] = useState(false);
   const [printData, setPrintData] = useState<any>(null);
+  const [showInvoiceHistory, setShowInvoiceHistory] = useState(false);
+  const [historyInvoices, setHistoryInvoices] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const loadInvoiceHistory = async () => {
+    setHistoryLoading(true);
+    setShowInvoiceHistory(true);
+    try {
+      const res = await fetch("/api/invoices?type=sales");
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryInvoices(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleReprintInvoice = async (invoiceId: number) => {
+    try {
+      const res = await fetch(`/api/invoices/${invoiceId}`);
+      if (res.ok) {
+        const { invoice, items } = await res.json();
+        setPrintData({
+          invoice_number: invoice.invoice_number,
+          date: invoice.date,
+          customer_name: invoice.customer_supplier_name,
+          payment_source: invoice.payment_source,
+          payment_method: invoice.payment_method || "cash",
+          sale_type: invoice.sale_type || "retail",
+          subtotal: invoice.subtotal || invoice.total,
+          tax: invoice.tax || 0,
+          discount: invoice.discount || 0,
+          total: invoice.total,
+          paid: invoice.paid || 0,
+          remaining: invoice.remaining || 0,
+          items: items.map((it: any) => ({
+            name: it.name || it.item_name,
+            quantity: it.quantity,
+            unit: it.unit || "",
+            price: it.price || 0,
+            total: it.total || 0
+          })),
+          cashier: invoice.cashier || "الكاشير",
+          marketName: marketName,
+          marketPhone: marketPhone
+        });
+        setShowInvoiceHistory(false);
+        setShowPrintModal(true);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const barcodeInputRef = useRef<HTMLInputElement>(null);
+  const discountInputRef = useRef<HTMLInputElement>(null);
+  const paidInputRef = useRef<HTMLInputElement>(null);
+  const customerInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-generate invoice number and set date
+  const handleSubmitInvoiceRef = useRef<any>(null);
+  const clearCartRef = useRef<any>(null);
+
+  const handleHoldInvoice = () => {
+    if (cart.length === 0) return;
+    alert("تم تعليق الفاتورة بنجاح.");
+    clearCart();
+  };
+  const handleHoldInvoiceRef = useRef<any>(null);
+
   const generateInvoiceProps = () => {
     const d = new Date();
     const formattedDate = d.toISOString().split("T")[0];
     setDate(formattedDate);
 
-    // Random unique invoice number for beauty
     const randNum = Math.floor(100000 + Math.random() * 900000);
     setInvoiceNumber(`SINV-${randNum}`);
   };
@@ -83,7 +150,6 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
     }
   }, []);
 
-  // Handle Search Input Change
   useEffect(() => {
     const searchItems = async () => {
       if (!searchQuery) {
@@ -96,10 +162,13 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
           const data = await response.json();
           setSearchResults(data);
 
-          // If barcode matches exactly, add it instantly to cart and clear search
           const exactMatch = data.find((i: Item) => i.barcode === searchQuery);
           if (exactMatch) {
-            addToCart(exactMatch);
+            if (!exactMatch.is_unlimited && exactMatch.quantity <= 0) {
+              setError(`عفواً، لا يمكن بيع المنتج "${exactMatch.name}" لنفاد الرصيد بالمخزن (الرصيد: 0).`);
+            } else {
+              addToCart(exactMatch);
+            }
             setSearchQuery("");
             setSearchResults([]);
           }
@@ -113,40 +182,105 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Key shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F2") {
+      const key = e.key;
+      const lowerKey = key.toLowerCase();
+
+      // Save Invoice: Alt+1 OR Ctrl+Enter OR F1
+      if ((e.altKey && key === "1") || (e.ctrlKey && key === "Enter") || key === "F1") {
+        e.preventDefault();
+        if (handleSubmitInvoiceRef.current) {
+          handleSubmitInvoiceRef.current();
+        }
+      } 
+      // Focus Barcode / Search: Alt+2 OR Alt+B OR F2
+      else if ((e.altKey && (key === "2" || lowerKey === "b")) || key === "F2") {
         e.preventDefault();
         if (barcodeInputRef.current) {
           barcodeInputRef.current.focus();
+          barcodeInputRef.current.select();
+        }
+      } 
+      // Toggle Sale Type: Alt+3 OR Alt+T OR F3
+      else if ((e.altKey && (key === "3" || lowerKey === "t")) || key === "F3") {
+        e.preventDefault();
+        setSaleType((prev) => (prev === "retail" ? "wholesale" : "retail"));
+      } 
+      // Focus Discount: Alt+4 OR Alt+D OR F4
+      else if ((e.altKey && (key === "4" || lowerKey === "d")) || key === "F4") {
+        e.preventDefault();
+        if (discountInputRef.current) {
+          discountInputRef.current.focus();
+          discountInputRef.current.select();
+        }
+      } 
+      // Focus Paid: Alt+5 OR Alt+P OR F8
+      else if ((e.altKey && (key === "5" || lowerKey === "p")) || key === "F8") {
+        e.preventDefault();
+        if (paidInputRef.current) {
+          paidInputRef.current.focus();
+          paidInputRef.current.select();
+        }
+      } 
+      // Hold Invoice: Alt+6 OR Alt+H OR F9
+      else if ((e.altKey && (key === "6" || lowerKey === "h")) || key === "F9") {
+        e.preventDefault();
+        if (handleHoldInvoiceRef.current) {
+          handleHoldInvoiceRef.current();
+        }
+      } 
+      // Clear Cart: Alt+7 OR Alt+C OR F10
+      else if ((e.altKey && (key === "7" || lowerKey === "c")) || key === "F10") {
+        e.preventDefault();
+        if (clearCartRef.current) {
+          clearCartRef.current();
+        }
+      } 
+      // Escape
+      else if (key === "Escape" || key === "Esc") {
+        if (showPrintModal) {
+          e.preventDefault();
+          setShowPrintModal(false);
+          setPrintData(null);
+        } else if (searchQuery) {
+          e.preventDefault();
+          setSearchQuery("");
+          setSearchResults([]);
         }
       }
     };
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [showPrintModal, searchQuery]);
 
   const addToCart = (product: Item) => {
     setError("");
+
+    // BLOCK selling if out of stock
+    if (!product.is_unlimited && product.quantity <= 0) {
+      setError(`عفواً، لا يمكن بيع المنتج "${product.name}" لعدم توفر رصيد منه بالمخزن (الرصيد: 0).`);
+      return;
+    }
+
     const existingIndex = cart.findIndex((i) => i.barcode === product.barcode);
     const selectedPrice = saleType === "retail" ? product.retail_price : product.wholesale_price;
-
-    if (product.quantity <= 0) {
-      setError("تنبيه: لا يتوفر مخزون كافٍ لهذا المنتج في المستودع حاليًا.");
-    }
 
     if (existingIndex > -1) {
       const updatedCart = [...cart];
       const newQty = updatedCart[existingIndex].quantity + 1;
       
-      if (newQty > product.quantity) {
-        setError(`تنبيه: الكمية المطلوبة تتجاوز المتاح في الرفوف (${product.quantity})`);
+      if (!product.is_unlimited && newQty > product.quantity) {
+        setError(`عفواً، لا يمكن زيادة الكمية للمنتج "${product.name}". المتاح في المخزن (${product.quantity}) فقط.`);
+        return;
       }
 
-      const updatedItem = updatedCart[existingIndex];
+      const updatedItem = { ...updatedCart[existingIndex] };
       updatedItem.quantity = newQty;
       updatedItem.total = newQty * updatedItem.price;
+      updatedItem.max_quantity = product.quantity;
+      updatedItem.is_unlimited = product.is_unlimited;
       
       updatedCart.splice(existingIndex, 1);
       setCart([updatedItem, ...updatedCart]);
@@ -159,7 +293,9 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
         unit: product.unit,
         price: selectedPrice,
         cost_price: product.purchase_price,
-        total: selectedPrice
+        total: selectedPrice,
+        max_quantity: product.quantity,
+        is_unlimited: product.is_unlimited
       };
       setCart([newItem, ...cart]);
       setCartPage(1);
@@ -171,8 +307,14 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   };
 
   const updateCartQty = (barcode: string, qtyStr: string) => {
-    const qty = parseInt(qtyStr) || 0;
-    if (qty < 1) return;
+    const qty = parseFloat(qtyStr);
+    if (isNaN(qty) || qty <= 0) return;
+
+    const targetItem = cart.find(i => i.barcode === barcode);
+    if (targetItem && !targetItem.is_unlimited && targetItem.max_quantity !== undefined && qty > targetItem.max_quantity) {
+      setError(`عفواً، الكمية المطلوبة (${qty}) تتجاوز الرصيد المتاح بالمخزن (${targetItem.max_quantity}) للصنف "${targetItem.name}".`);
+      return;
+    }
 
     const updated = cart.map((item) => {
       if (item.barcode === barcode) {
@@ -187,44 +329,66 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
     setCart(updated);
   };
 
-  const updateCartPrice = (barcode: string, priceStr: string) => {
-    const price = parseFloat(priceStr) || 0;
-    const updated = cart.map((item) => {
-      if (item.barcode === barcode) {
-        return {
-          ...item,
-          price: price,
-          total: item.quantity * price
-        };
-      }
-      return item;
-    });
-    setCart(updated);
-  };
-
   const removeFromCart = (barcode: string) => {
     setCart(cart.filter((i) => i.barcode !== barcode));
   };
 
   const clearCart = () => {
     setCart([]);
+    setDiscount(0);
+    setDiscountPercent(0);
     if (barcodeInputRef.current) {
       barcodeInputRef.current.focus();
     }
-  }
+  };
 
-  // Cart totals math
   const subtotal = cart.reduce((add, item) => add + item.total, 0);
   const taxAmount = (subtotal * taxRate) / 100;
-  const total = subtotal + taxAmount - discount;
-  const remaining = Math.max(0, total - paid);
+  const total = Math.max(0, subtotal + taxAmount - discount);
+  const remaining = paid > total ? paid - total : total - paid;
 
-  // Sync paid amount auto value
+  // Handle synchronized discount % and amount changes
+  const handleDiscountAmountChange = (valStr: string) => {
+    if (valStr === "") {
+      setDiscount(0);
+      setDiscountPercent("");
+      return;
+    }
+    const val = parseFloat(valStr) || 0;
+    setDiscount(val);
+    if (subtotal > 0) {
+      setDiscountPercent(Number(((val / subtotal) * 100).toFixed(2)));
+    } else {
+      setDiscountPercent(0);
+    }
+  };
+
+  const handleDiscountPercentChange = (valStr: string) => {
+    if (valStr === "") {
+      setDiscountPercent("");
+      setDiscount(0);
+      return;
+    }
+    const pct = parseFloat(valStr) || 0;
+    setDiscountPercent(pct);
+    const val = Number(((subtotal * pct) / 100).toFixed(2));
+    setDiscount(val);
+  };
+
+  // Re-sync discount amount if subtotal changes and percentage is set
+  useEffect(() => {
+    if (discountPercent !== "" && Number(discountPercent) > 0) {
+      const val = Number(((subtotal * Number(discountPercent)) / 100).toFixed(2));
+      setDiscount(val);
+    } else if (discount > 0 && subtotal > 0) {
+      setDiscountPercent(Number(((discount / subtotal) * 100).toFixed(2)));
+    }
+  }, [subtotal]);
+
   useEffect(() => {
     setPaid(total);
   }, [total]);
 
-  // Recalculate price tier if retail/wholesale flips
   useEffect(() => {
     const adjustCartPrices = async () => {
       const response = await fetch("/api/items");
@@ -254,54 +418,59 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
     const node = document.getElementById("thermal-receipt-printable-area");
     if (!node) return;
     setIsSavingImage(true);
-    setImageSavedStatus("جاري طباعة وحفظ صورة الفاتورة الأخيرة للمشروع...");
+    setImageSavedStatus("جاري تحويل وحفظ صورة الفاتورة في المجلد...");
     try {
       const { toPng } = await import("html-to-image");
+      const width = node.offsetWidth || 302;
+      const height = node.scrollHeight || node.offsetHeight;
+
       const dataUrl = await toPng(node, {
         backgroundColor: "#ffffff",
+        quality: 1.0,
+        pixelRatio: 2,
+        cacheBust: true,
+        width: width,
+        height: height,
         style: {
-          transform: "scale(1)",
-          transformOrigin: "top right"
+          transform: "none",
+          margin: "0",
+          width: "302px",
+          minWidth: "302px",
+          maxWidth: "302px",
+          boxSizing: "border-box"
         }
       });
 
-      const res = await fetch("/api/invoices/save-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl })
-      });
-      if (res.ok) {
-        setImageSavedStatus("تم توليد وحفظ صورة الفاتورة (80mm) بنجاح بالمجلد الموحد للمشروع.");
+      const link = document.createElement("a");
+link.download = "فاتورة_" + (invoiceNumber || "بدون_رقم") + ".png";
+link.href = dataUrl;
+link.click();
+const data = { success: true, url: dataUrl, filename: link.download };
+if (true) {
+        setSavedImageUrl(data.url);
+        setSavedFilename(data.filename);
+        setImageSavedStatus(`تم حفظ صورة الفاتورة بنجاح بالاسم الثابت (${data.filename}).`);
       } else {
-        throw new Error("فشل الرد التوريدي من الخادم.");
+        throw new Error((data as any).error || "فشل الرد من الخادم.");
       }
     } catch (err: any) {
       console.error("Image saving failure", err);
-      setImageSavedStatus("أكملت الفاتورة ولكن تعذر حفظ نسختها كصورة.");
+      setImageSavedStatus("تعذر حفظ صورة الفاتورة في المجلد.");
     } finally {
       setIsSavingImage(false);
     }
   };
 
-  useEffect(() => {
-    if (showPrintModal && printData) {
-      const t = setTimeout(() => {
-        saveReceiptAsImage();
-      }, 700);
-      return () => clearTimeout(t);
-    }
-  }, [showPrintModal]);
 
   const handleSubmitInvoice = async () => {
     setError("");
     setSuccess("");
 
     if (cart.length === 0) {
-      setError("الرجاء إضافة صنف واحد على الأقل للفاتورة الحالية.");
+      setError("الرجاء إضافة صنف واحد على الأقل للفاتورة.");
       return;
     }
 
-    // Capture precise day/time details in Arabic for display on invoice image
     const arabicDateStr = new Intl.DateTimeFormat("ar-EG", {
       weekday: "long",
       year: "numeric",
@@ -340,7 +509,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
 
       const result = await response.json();
       if (response.ok && result.success) {
-        setSuccess("تم توريد وحفظ فاتورة المبيعات بنجاح، وخصم البضائع من المخزون.");
+        setSuccess("تم حفظ الفاتورة وخصم المخزون بنجاح.");
         setPrintData({
           invoice_number: invoiceNumber,
           date,
@@ -356,572 +525,703 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
           paid,
           remaining,
           items: cart,
-          cashier: currentUser?.name || "كاشير الكشك",
+          cashier: currentUser?.name || "الكاشير",
           marketName,
           marketPhone
         });
         setPrintedInvoiceId(result.invoice_id);
         setShowPrintModal(true);
 
-        // Reset cashier screen
         setCart([]);
         setDiscount(0);
+        setDiscountPercent(0);
         generateInvoiceProps();
       } else {
-        setError(result.error || "حدث خطأ غير متوقع أثناء الحفظ.");
+        setError(result.error || "حدث خطأ أثناء حفظ الفاتورة.");
       }
     } catch (err) {
-      setError("خطأ اتصال في شبكة الخادم المحلي.");
+      setError("خطأ في الاتصال بالخادم.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleManualPrint = () => {
-    window.print();
+  handleSubmitInvoiceRef.current = handleSubmitInvoice;
+  clearCartRef.current = clearCart;
+  handleHoldInvoiceRef.current = handleHoldInvoice;
+
+  const handleManualPrint = async () => {
+    await saveReceiptAsImage();
   };
 
   return (
-    <div className="flex-1 flex flex-col font-sans select-none bg-slate-50 relative h-full lg:overflow-hidden overflow-y-auto" id="cashier-root-container" style={{ direction: "rtl" }}>
-      <style>{`
-        .hide-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-        .hide-scrollbar {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
+    <div className="w-full space-y-6 select-none font-sans" id="cashier-root-container" style={{ direction: "rtl" }}>
       
-      {/* Main Scrollable Area */}
-      <div className="flex-1 flex flex-col p-3 md:p-5 gap-5 z-10 w-full max-w-[1600px] mx-auto min-h-0">
+      {/* Top Header */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#000000] flex items-center gap-2">
+            <Monitor size={20} strokeWidth={1.5} />
+            <span>نقطة البيع والتحصيل</span>
+          </h2>
+          <p className="text-xs text-[#555555] font-semibold mt-1">
+            رقم الفاتورة: <span className="font-mono text-[#000000] font-bold">{invoiceNumber}</span> | الكاشير: {currentUser?.name || "الكاشير"}
+          </p>
+        </div>
+        
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadInvoiceHistory}
+            className="h-9 px-3 flex items-center justify-center gap-1.5 bg-[#b8bcb2] hover:bg-[#888888] text-[#000000] font-bold text-xs border border-[#888888] transition-colors cursor-pointer"
+          >
+            <Search size={14} />
+            <span>سجل الفواتير</span>
+          </button>
+          {/* Shortcuts Popover Trigger */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowShortcutsPopover(!showShortcutsPopover)}
+              className="bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] hover:text-[#ffffff] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#555555]"
+              title="عرض اختصارات المفاتيح"
+            >
+              <Keyboard size={14} strokeWidth={1.5} />
+              <span>اختصارات المفاتيح</span>
+            </button>
 
-        {/* Main Content Columns */}
-        <div className="flex-1 flex flex-col lg:flex-row gap-5 min-h-0">
-          
-          {/* Left Column Wrapper (contains header and cart) */}
-          <div className="flex-1 flex flex-col gap-5 min-w-0 h-full">
-            {/* Top Header - Integrated Panel */}
-            <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm transition-all hover:shadow-md shrink-0" id="sales-meta-inputs">
-               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                  <div className="flex items-center gap-3 text-right">
-                    <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md">
-                       <Monitor size={20} strokeWidth={2.5} />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-black text-slate-900 tracking-tight block">لوحة الكاشير ونقاط البيع</h2>
-                      <p className="text-[10px] sm:text-xs text-slate-500 font-semibold mt-0.5">تسجيل نقاط البيع والتفاعل السريع مع الفواتير</p>
-                    </div>
+            {showShortcutsPopover && (
+              <div className="absolute left-0 mt-2 w-64 bg-[#222222] text-[#ffffff] border border-[#000000] p-3 shadow-2xl z-50 text-xs">
+                <div className="flex justify-between items-center pb-2 mb-2 border-b border-[#444444]">
+                  <span className="font-extrabold flex items-center gap-1.5 text-xs text-[#c3c6bb]">
+                    <Keyboard size={14} /> دليل اختصارات المفاتيح
+                  </span>
+                  <button 
+                    type="button"
+                    onClick={() => setShowShortcutsPopover(false)}
+                    className="text-[#888888] hover:text-[#ffffff] p-0.5 cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="space-y-2 text-[11px] font-semibold">
+                  <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                    <span className="text-[#dddddd]">حفظ وتأكيد الفاتورة</span>
+                    <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Ctrl + Enter</span>
                   </div>
-               </div>
-            </div>
-
-            {/* Right Box (Visual RTL Right / Code Left) - POS Cart & Search */}
-            <div className="flex-1 flex flex-col min-h-[500px] lg:min-h-0 bg-white rounded-3xl shadow-sm border border-slate-200 relative" id="cashier-left-main">
-          
-          {/* Top Search Bar */}
-          <div className="shrink-0 p-4 border-b border-slate-100 flex items-center relative z-20">
-            <div className="text-slate-400 ms-2">
-               <Search size={22} strokeWidth={2.5} />
-            </div>
-            <input
-              id="cashier-product-search-bar"
-              ref={barcodeInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث باسم المنتج أو استخدم قارئ الباركود..."
-              className="w-full bg-transparent border-none py-2 px-4 text-right text-lg font-black text-slate-800 focus:outline-none placeholder:text-slate-300 placeholder:font-bold"
-            />
-            {/* Keyboard shortcut indicator */}
-            <div className="hidden sm:flex items-center gap-2 me-2 shrink-0">
-               <span className="text-[11px] font-bold text-slate-400">للبحث السريع</span>
-               <kbd className="bg-slate-100 text-slate-500 font-mono text-[10px] font-black px-2.5 py-1.5 rounded-lg border border-slate-200">F2</kbd>
-            </div>
-
-            {/* Instant Search Results Dropdown overlay */}
-            {searchResults.length > 0 && (
-              <div className="absolute top-[100%] mt-2 left-4 right-4 bg-white rounded-2xl border border-slate-100 shadow-xl overflow-hidden z-50 max-h-[400px] overflow-y-auto">
-                <div className="p-2">
-                  {searchResults.map((prod) => (
-                    <div
-                      key={prod.id}
-                      onClick={() => {
-                        addToCart(prod);
-                        setSearchQuery("");
-                        setSearchResults([]);
-                      }}
-                      className="flex justify-between items-center p-4 hover:bg-slate-50 rounded-xl cursor-pointer text-right transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 shrink-0">
-                          <Barcode size={24} />
-                        </div>
-                        <div>
-                          <p className="text-base font-black text-slate-800">{prod.name}</p>
-                          <p className="text-[12px] text-slate-500 font-mono font-bold">{prod.barcode}</p>
-                        </div>
-                      </div>
-                      <div className="text-left flex flex-col items-end gap-1">
-                        <span className="font-black text-lg text-slate-900">
-                          {saleType === "retail" ? prod.retail_price.toFixed(2) : prod.wholesale_price.toFixed(2)} <span className="text-[10px] text-slate-500 font-bold">ج.م</span>
-                        </span>
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${prod.quantity > 5 ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700"}`}>
-                          متاح: {prod.quantity} {prod.unit}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                  <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                    <span className="text-[#dddddd]">التركيز على الباركود</span>
+                    <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 2 / F2</span>
+                  </div>
+                  <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                    <span className="text-[#dddddd]">التركيز على المدفوع</span>
+                    <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 5</span>
+                  </div>
+                  <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                    <span className="text-[#dddddd]">تفريغ السلة</span>
+                    <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 7</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#dddddd]">إلغاء / إغلاق النافذة</span>
+                    <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">ESC</span>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Notifications area overlay inside the list box */}
-          {(error || success) && (
-            <div className="shrink-0 w-full animate-fade-in relative px-4 pt-4 z-10">
-              {error && (
-                <div className="bg-red-50 border border-red-100 p-3.5 rounded-2xl text-[#b07070] text-sm flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-white p-1.5 rounded-full shadow-sm">
-                      <AlertTriangle size={18} strokeWidth={3} className="text-[#b07070]" />
-                    </div>
-                    <p className="font-bold">{error}</p>
-                  </div>
-                  <button type="button" onClick={() => setError("")} className="opacity-50 hover:opacity-100 transition-opacity">
-                      <X size={18} />
-                  </button>
-                </div>
-              )}
-              {success && (
-                <div className="bg-slate-900 p-3.5 rounded-2xl text-white text-sm flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-white/10 p-1.5 rounded-full">
-                       <CheckCircle size={18} strokeWidth={3} className="text-green-400" />
-                    </div>
-                    <p className="font-bold">{success}</p>
-                  </div>
-                  <button type="button" onClick={() => setSuccess("")} className="text-slate-400 hover:text-white transition-colors">
-                      <X size={18} />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Cart Header */}
-          <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50 shrink-0">
-            <h2 className="text-sm font-black text-slate-800 flex items-center gap-2">
-              <ShoppingCart size={18} className="text-slate-400" />
-              منتجات الفاتورة
-              {cart.length > 0 && (
-                 <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md text-[10px] tabular-nums mr-1 border border-slate-300">{cart.length} أصناف</span>
-              )}
-            </h2>
-            <div className="flex gap-2">
-              {cart.length > 0 && (
-                <>
-                  <button onClick={() => {
-                      alert("تم تعليق الفاتورة بنجاح في النظام!");
-                      clearCart();
-                  }} className="text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 px-3 py-1.5 rounded-lg shadow-sm">
-                    <Pause size={14} /> تعليق
-                  </button>
-                  <button onClick={clearCart} className="text-xs font-bold text-[#b07070] hover:text-red-700 transition-colors flex items-center gap-1.5 bg-red-50 hover:bg-red-100 border border-red-100 px-3 py-1.5 rounded-lg shadow-sm">
-                    <Trash2 size={14} /> إفراغ
-                  </button>
-                </>
-              )}
-            </div>
+          <div className="bg-[#222222] text-[#c3c6bb] px-3 py-1.5 text-xs font-bold shrink-0">
+            الكاشير: نشط
           </div>
-
-          {/* Cart Scrollable List */}
-          <div className="flex-1 overflow-x-auto overflow-y-auto bg-slate-50/30 rounded-b-3xl">
-            <div className="min-w-full lg:min-w-0 h-full flex flex-col">
-              <div className="flex-1 p-2 md:p-4 space-y-3">
-                {cart.length > 0 ? (
-                  <>
-                    {cart.slice((cartPage - 1) * itemsPerPage, cartPage * itemsPerPage).map((item, index) => {
-                      const actualIndex = (cartPage - 1) * itemsPerPage + index;
-                      return (
-                        <div key={actualIndex} className="bg-white border border-slate-200 p-2 sm:p-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between w-full shadow-sm hover:border-slate-300 transition-colors shrink-0 gap-2 sm:gap-3">
-                          
-                          <div className="flex-1 text-right shrink-0 min-w-0 flex items-center gap-2">
-                             <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center border border-slate-200 shrink-0 hidden sm:flex">
-                               <span className="font-mono font-black text-xs">{actualIndex + 1}</span>
-                             </div>
-                             <div className="min-w-0 flex-1">
-                                <p className="font-black text-slate-900 leading-tight text-xs sm:text-sm truncate">{item.name}</p>
-                                <p className="text-[9px] sm:text-[10px] text-slate-400 font-mono font-bold mt-0.5 truncate">{item.barcode}</p>
-                             </div>
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-3 w-full sm:w-auto border-t border-slate-50 sm:border-0 pt-2 sm:pt-0 mt-1 sm:mt-0">
-                            {/* Price */}
-                            <div className="w-[65px] sm:w-[75px] shrink-0">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={item.price || ""}
-                                  onChange={(e) => updateCartPrice(item.barcode, e.target.value)}
-                                  className="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-lg py-1.5 px-1 text-center font-black text-xs text-slate-800 focus:outline-none focus:bg-white"
-                                />
-                            </div>
-
-                            {/* Quantity */}
-                            <div className="w-[90px] sm:w-[100px] shrink-0">
-                               <div className="bg-slate-100 rounded-lg p-1 flex items-center border border-slate-200 w-full justify-between">
-                                  <button 
-                                    onClick={() => updateCartQty(item.barcode, String(item.quantity + 1))}
-                                    className="w-6 h-6 rounded-md bg-white shadow-sm font-black flex items-center justify-center text-slate-700 hover:bg-slate-900 hover:text-white transition-colors text-xs"
-                                  >+</button>
-                                  <input
-                                    type="number"
-                                    value={item.quantity || ""}
-                                    onChange={(e) => updateCartQty(item.barcode, e.target.value)}
-                                    className="w-10 bg-transparent py-0 text-center font-black text-xs text-slate-900 focus:outline-none"
-                                    min="1"
-                                  />
-                                  <button 
-                                    onClick={() => updateCartQty(item.barcode, String(Math.max(1, item.quantity - 1)))}
-                                    className="w-6 h-6 rounded-md bg-white shadow-sm font-black flex items-center justify-center text-slate-700 hover:bg-slate-900 hover:text-white transition-colors text-xs"
-                                  >-</button>
-                               </div>
-                            </div>
-
-                            {/* Total */}
-                            <div className="w-[60px] sm:w-[70px] text-left font-black text-slate-900 px-1 text-xs shrink-0 font-mono flex items-center justify-end truncate">
-                              {(item.total || 0).toFixed(2)}
-                            </div>
-
-                            {/* Delete Action */}
-                            <div className="flex justify-end shrink-0 sm:border-r sm:border-slate-100 sm:pr-2">
-                              <button
-                                onClick={() => removeFromCart(item.barcode)}
-                                className="w-8 h-8 flex items-center justify-center bg-white hover:bg-red-50 text-slate-400 hover:text-[#b07070] rounded-lg transition-all border border-slate-200 hover:border-red-200"
-                                title="إزالة الصنف"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    
-                    {/* Pagination Controls */}
-                    {Math.ceil(cart.length / itemsPerPage) > 1 && (
-                      <div className="flex justify-center items-center gap-2 pt-4 pb-2 shrink-0">
-                         <button 
-                           onClick={() => setCartPage(prev => Math.max(1, prev - 1))}
-                           disabled={cartPage === 1}
-                           className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold shadow-sm hover:bg-slate-50 disabled:opacity-50 text-xs"
-                         >السابق</button>
-                         
-                         <div className="flex gap-1">
-                           {Array.from({ length: Math.ceil(cart.length / itemsPerPage) }).map((_, i) => (
-                             <button
-                               key={i}
-                               onClick={() => setCartPage(i + 1)}
-                               className={`w-8 h-8 rounded-xl font-bold font-mono text-sm flex items-center justify-center ${cartPage === i + 1 ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"}`}
-                             >{i + 1}</button>
-                           ))}
-                         </div>
-
-                         <button 
-                           onClick={() => setCartPage(prev => Math.min(Math.ceil(cart.length / itemsPerPage), prev + 1))}
-                           disabled={cartPage === Math.ceil(cart.length / itemsPerPage)}
-                           className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold shadow-sm hover:bg-slate-50 disabled:opacity-50 text-xs"
-                         >التالي</button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-400 text-center gap-4 min-h-[300px]">
-                    <div className="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center text-slate-300">
-                      <ShoppingCart size={40} strokeWidth={1.5} />
-                    </div>
-                    <div>
-                      <p className="text-lg font-black text-slate-600">سلة المبيعات فارغة</p>
-                      <p className="text-sm font-bold text-slate-400 mt-1">ابدأ بمسح المنتجات باستخدام الـ Scanner أو البحث.</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-        </div>
-
-        {/* Right Column - POS Sidebar */}
-        <div className="w-full lg:w-[400px] xl:w-[420px] flex flex-col shrink-0 lg:h-full lg:min-h-0 min-h-[600px] bg-white rounded-3xl shadow-sm border border-slate-200" id="cashier-right-sidebar">
-          
-          {/* Scrollable Content inside the right panel */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-6 flex flex-col">
-            
-            {/* Quick Pricing & Customer */}
-            <div className="space-y-4 shrink-0">
-              <div className="flex justify-between items-center bg-slate-50 p-1.5 rounded-xl border border-slate-100">
-                  <button
-                      onClick={() => setSaleType("retail")}
-                      className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-colors ${saleType === "retail" ? "bg-white text-slate-900 shadow-sm border border-slate-200" : "text-slate-500 hover:text-slate-700"}`}
-                  >
-                      سعر قطاعي
-                  </button>
-                  <button
-                      onClick={() => setSaleType("wholesale")}
-                      className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-colors ${saleType === "wholesale" ? "bg-white text-slate-900 shadow-sm border border-slate-200" : "text-slate-500 hover:text-slate-700"}`}
-                  >
-                      سعر جملة
-                  </button>
-              </div>
-              
-              <div className="relative">
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm">
-                  <User size={16} />
-                </div>
-                <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="اسم العميل (نقدي افتراضي)"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-900 focus:bg-white focus:border-slate-400 rounded-xl pr-10 pl-4 py-2.5 text-sm font-bold transition-colors outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="h-px border-b border-dashed border-slate-200 shrink-0"></div>
-
-            {/* Financial Details Box */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 shrink-0">
-                <div className="flex justify-between items-center text-sm font-bold text-slate-600">
-                    <span>المجموع الفرعي</span>
-                    <span className="font-mono text-slate-900 tracking-tight">{subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center text-sm font-bold text-slate-600">
-                    <span className="flex items-center gap-2">
-                        الضريبة المضافة
-                        <span className="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded leading-none">{taxRate}%</span>
-                    </span>
-                    <span className="font-mono text-slate-900 tracking-tight">{taxAmount.toFixed(2)}</span>
-                </div>
-                
-                <div className="h-px bg-slate-200 my-2"></div>
-
-                <div className="flex justify-between items-center">
-                    <span className="text-sm font-black text-red-500 bg-red-50 px-2 py-1 rounded-lg">الخصم المسموح</span>
-                    <input
-                        type="number"
-                        value={discount || ""}
-                        onChange={(e) => setDiscount(Number(e.target.value))}
-                        className="w-24 bg-white border border-red-200 rounded-lg py-1.5 px-2 text-left font-black text-red-600 focus:outline-none focus:border-red-400 font-mono"
-                        placeholder="0.00"
-                    />
-                </div>
-            </div>
-
-            {/* Total Display */}
-            <div className="flex justify-between items-end px-2 shrink-0">
-                <span className="text-base font-black text-slate-500 pb-1">الصافي للدفع</span>
-                <span className="text-4xl font-black text-slate-900 font-mono tracking-tighter leading-none">
-                  {total.toFixed(2)} <span className="text-sm text-slate-400 font-bold font-sans">ج.م</span>
-                </span>
-            </div>
-
-            <div className="h-px border-b border-dashed border-slate-200 shrink-0 mt-2"></div>
-
-            {/* Payment Mechanics */}
-            <div className="space-y-4 shrink-0 flex-1 flex flex-col justify-end">
-                <div className="grid grid-cols-2 gap-3">
-                     <div className="space-y-1.5">
-                          <label className="text-[11px] font-black text-slate-500 block px-1">وسيلة التحصيل</label>
-                          <select
-                             value={paymentMethod}
-                             onChange={(e: any) => setPaymentMethod(e.target.value)}
-                             className="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-xl px-3 py-2.5 text-right text-xs font-black text-slate-800 focus:outline-none cursor-pointer"
-                          >
-                             <option value="cash">💵 كاش (نقدي)</option>
-                             <option value="instapay">⚡ انستاباي</option>
-                             <option value="visa">💳 بطاقة بنكية</option>
-                             <option value="vodafone">📱 محفظة الكترونية</option>
-                          </select>
-                     </div>
-                     <div className="space-y-1.5">
-                          <label className="text-[11px] font-black text-slate-500 block px-1">الخزينة/الحساب</label>
-                          <select
-                             value={paymentSource}
-                             onChange={(e: any) => setPaymentSource(e.target.value)}
-                             className="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-xl px-3 py-2.5 text-right text-xs font-black text-slate-800 focus:outline-none cursor-pointer"
-                          >
-                             <option value="cash_register">درج الكاشير</option>
-                             <option value="main_safe">الخزنة الرئيسية</option>
-                          </select>
-                     </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 pb-2">
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 focus-within:border-slate-400 transition-colors">
-                        <label className="block text-[11px] font-black text-slate-500 mb-1 pointer-events-none">المدفوع من العميل</label>
-                        <input
-                            type="number"
-                            value={paid === 0 ? "" : paid}
-                            onChange={(e) => setPaid(Number(e.target.value))}
-                            className="w-full bg-transparent text-center font-black text-xl text-slate-900 outline-none font-mono"
-                            placeholder="0.00"
-                        />
-                    </div>
-                    <div className={`rounded-2xl p-3 border-2 transition-colors flex flex-col justify-center ${remaining > 0 ? "bg-red-50 border-red-100" : "bg-green-50 border-green-100"}`}>
-                        <label className={`block text-[11px] font-black mb-1 ${remaining > 0 ? "text-red-500" : "text-green-600"}`}>الباقي للعميل / آجل</label>
-                        {paid > total ? (
-                            <div className="w-full text-center font-black text-xl text-green-600 font-mono">
-                                +{(paid - total).toFixed(2)}
-                            </div>
-                        ) : (
-                            <div className={`w-full text-center font-black text-xl font-mono ${remaining > 0 ? "text-red-500" : "text-green-600"}`}>
-                                {remaining.toFixed(2)}
-                            </div>
-                        )}
-                    </div>
-                </div>
-                {/* Fast Numpad */}
-                <div className="grid grid-cols-4 gap-2">
-                    <button type="button" onClick={() => setPaid(total)} className="col-span-4 bg-slate-100 text-slate-700 hover:bg-slate-800 hover:text-white font-black py-2.5 text-[12px] rounded-xl transition-colors">مبلغ مطابق للفاتورة</button>
-                    <button type="button" onClick={() => setPaid(50)} className="bg-white text-slate-800 border border-slate-200 font-black py-2 text-xs rounded-xl hover:bg-slate-50 transition-colors font-mono">50</button>
-                    <button type="button" onClick={() => setPaid(100)} className="bg-white text-slate-800 border border-slate-200 font-black py-2 text-xs rounded-xl hover:bg-slate-50 transition-colors font-mono">100</button>
-                    <button type="button" onClick={() => setPaid(200)} className="bg-white text-slate-800 border border-slate-200 font-black py-2 text-xs rounded-xl hover:bg-slate-50 transition-colors font-mono">200</button>
-                    <button type="button" onClick={() => setPaid(500)} className="bg-white text-slate-800 border border-slate-200 font-black py-2 text-xs rounded-xl hover:bg-slate-50 transition-colors font-mono">500</button>
-                </div>
-            </div>
-          </div>
-
-          {/* Checkout Button */}
-          <div className="shrink-0 p-4 border-t border-slate-100 bg-white rounded-b-3xl mt-auto">
-              <button
-                  onClick={handleSubmitInvoice}
-                  disabled={loading || cart.length === 0}
-                  className="w-full bg-slate-900 hover:bg-black text-white font-black py-4 rounded-xl shadow-lg shadow-slate-900/10 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed group active:scale-[0.98]"
-              >
-                  <div className="bg-white/20 p-2 rounded-lg group-hover:bg-white/30 transition-colors">
-                    <Wallet size={20} strokeWidth={2.5}/>
-                  </div>
-                  <span className="text-lg">تنفيذ ومعالجة المبيعات</span>
-              </button>
-          </div>
-        </div>
-        {/* End of Main Content Columns */}
         </div>
       </div>
 
-      {/* Styled 80mm Printable receipt pop-up dialog */}
+      {error && (
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold">
+          <AlertTriangle size={16} strokeWidth={1.5} className="text-[#222222] shrink-0" />
+          <p>{error}</p>
+        </div>
+      )}
+
+      {success && (
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold">
+          <CheckCircle size={16} strokeWidth={1.5} className="text-[#000000] shrink-0" />
+          <p>{success}</p>
+        </div>
+      )}
+
+      {/* Main 12-Column Grid Area */}
+      <div className="grid grid-cols-12 gap-x-4 gap-y-2 items-start">
+        
+        {/* Left Column (8 Cols): Cart & Search */}
+        <div className="col-span-12 lg:col-span-8 space-y-4">
+          
+          {/* Search Box */}
+          <div className="bg-[#c3c6bb] p-4 border border-[#222222] space-y-2 relative">
+            <label className="block text-xs font-extrabold text-[#000000]">البحث عن منتج / مسح الباركود (F2)</label>
+            <div className="relative">
+              <input
+                id="cashier-product-search-bar"
+                ref={barcodeInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ابحث باسم المنتج أو امسح الباركود..."
+                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] pr-9 pl-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+              />
+              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-[#555555]">
+                <Search size={16} strokeWidth={1.5} />
+              </div>
+            </div>
+
+            {/* Instant Search Results Dropdown overlay */}
+            {searchResults.length > 0 && (
+              <div className="absolute top-[100%] mt-1 left-0 right-0 bg-[#c3c6bb] border border-[#222222] z-50 max-h-60 overflow-y-auto divide-y divide-[#888888]/40 shadow-xl">
+                {searchResults.map((prod) => {
+                  const isOutOfStock = !prod.is_unlimited && prod.quantity <= 0;
+                  return (
+                    <div
+                      key={prod.id}
+                      onClick={() => {
+                        if (isOutOfStock) {
+                          setError(`عفواً، لا يمكن بيع المنتج "${prod.name}" لنفاد الرصيد بالمخزن.`);
+                          return;
+                        }
+                        addToCart(prod);
+                        setSearchQuery("");
+                        setSearchResults([]);
+                      }}
+                      className={`p-3 flex justify-between items-center text-xs font-bold ${
+                        isOutOfStock
+                          ? "bg-[#e5e5e5] text-[#888888] cursor-not-allowed opacity-80"
+                          : "hover:bg-[#b8bcb2] cursor-pointer text-[#000000]"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-extrabold">{prod.name}</p>
+                          {isOutOfStock && (
+                            <span className="bg-[#b3261e] text-white text-[10px] px-1.5 py-0.5 rounded font-bold">
+                              نفد المخزون
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[#555555] text-[10px] font-mono">{prod.barcode}</p>
+                      </div>
+                      <div className="text-left">
+                        <span className="font-mono">{saleType === "retail" ? (prod.retail_price || 0).toFixed(2) : (prod.wholesale_price || 0).toFixed(2)} ج.م</span>
+                        <span className={`block text-[10px] font-mono ${isOutOfStock ? "text-[#b3261e] font-extrabold" : "text-[#555555]"}`}>
+                          المتاح: {prod.is_unlimited ? "غير محدود" : `${prod.quantity} ${prod.unit}`}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Cart Table */}
+          <div className="bg-[#c3c6bb] border border-[#222222] p-4 space-y-3">
+            <div className="flex justify-between items-center border-b border-[#888888] pb-3">
+              <h3 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
+                <ShoppingCart size={16} strokeWidth={1.5} />
+                <span>محتويات الفاتورة ({cart.length})</span>
+              </h3>
+              {cart.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      alert("تم تعليق الفاتورة بنجاح.");
+                      clearCart();
+                    }}
+                    className="h-8 px-2.5 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-xs font-bold text-[#000000] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Pause size={14} strokeWidth={1.5} />
+                    <span>تعليق</span>
+                  </button>
+                  <button
+                    onClick={clearCart}
+                    className="h-8 px-2.5 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-xs font-bold text-[#000000] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} />
+                    <span>إفراغ</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="p-12 text-center text-[#555555] font-bold text-xs space-y-1">
+                <p>السلة فارغة حالياً.</p>
+                <p className="text-[10px]">امسح الباركود أو استخدم مربع البحث لإضافة أصناف.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs min-w-[750px] border-collapse">
+                  <thead>
+                    <tr className="bg-[#222222] text-[#c3c6bb] font-bold h-10">
+                      <th className="py-3 px-4 whitespace-nowrap w-12">#</th>
+                      <th className="py-3 px-4 min-w-[200px]">الصنف</th>
+                      <th className="py-3 px-4 text-center whitespace-nowrap w-28">السعر</th>
+                      <th className="py-3 px-4 text-center whitespace-nowrap w-36">الكمية</th>
+                      <th className="py-3 px-4 text-center whitespace-nowrap w-28">الإجمالي</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap w-16">حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#888888]/40 text-[#000000] font-bold">
+                    {cart.slice((cartPage - 1) * itemsPerPage, cartPage * itemsPerPage).map((item, index) => {
+                      const actualIndex = (cartPage - 1) * itemsPerPage + index;
+                      return (
+                        <tr key={actualIndex} className="hover:bg-[#b8bcb2] transition-colors">
+                          <td className="py-3 px-4 text-[#555555] font-mono whitespace-nowrap">{actualIndex + 1}</td>
+                          <td className="py-3 px-4 min-w-[180px]">
+                            <p className="font-extrabold text-sm leading-tight">{item.name}</p>
+                            <p className="text-[11px] text-[#555555] font-mono mt-0.5">{item.barcode}</p>
+                          </td>
+                          <td className="py-3 px-4 text-center font-black font-mono text-sm whitespace-nowrap">
+                            {(item.price || 0).toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => updateCartQty(item.barcode, String(Math.max(0.1, item.quantity - 1)))}
+                                className="w-7 h-7 bg-[#b8bcb2] border border-[#888888] font-black cursor-pointer hover:bg-[#222222] hover:text-[#c3c6bb] transition-colors"
+                              >-</button>
+                              <input
+                                type="number"
+                                step="any"
+                                value={item.quantity || ""}
+                                onChange={(e) => updateCartQty(item.barcode, e.target.value)}
+                                className="w-14 h-7 bg-[#b8bcb2] border border-[#888888] text-center text-xs font-bold text-[#000000] focus:outline-none"
+                                min="0.001"
+                              />
+                              <button
+                                onClick={() => updateCartQty(item.barcode, String(item.quantity + 1))}
+                                className="w-7 h-7 bg-[#b8bcb2] border border-[#888888] font-black cursor-pointer hover:bg-[#222222] hover:text-[#c3c6bb] transition-colors"
+                              >+</button>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-center font-black font-mono text-sm whitespace-nowrap">{(item.total || 0).toFixed(2)}</td>
+                          <td className="py-3 px-4 text-left whitespace-nowrap">
+                            <button
+                              onClick={() => removeFromCart(item.barcode)}
+                              className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] cursor-pointer transition-colors"
+                              title="إزالة"
+                            >
+                              <Trash2 size={14} strokeWidth={1.5} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                {/* Pagination */}
+                {Math.ceil(cart.length / itemsPerPage) > 1 && (
+                  <div className="flex justify-center items-center gap-x-4 gap-y-2 pt-3 border-t border-[#888888] mt-2">
+                    <button
+                      onClick={() => setCartPage(prev => Math.max(1, prev - 1))}
+                      disabled={cartPage === 1}
+                      className="px-3 h-7 bg-[#b8bcb2] border border-[#888888] text-xs font-bold cursor-pointer disabled:opacity-40"
+                    >السابق</button>
+                    <span className="text-xs font-bold">{cartPage} / {Math.ceil(cart.length / itemsPerPage)}</span>
+                    <button
+                      onClick={() => setCartPage(prev => Math.min(Math.ceil(cart.length / itemsPerPage), prev + 1))}
+                      disabled={cartPage === Math.ceil(cart.length / itemsPerPage)}
+                      className="px-3 h-7 bg-[#b8bcb2] border border-[#888888] text-xs font-bold cursor-pointer disabled:opacity-40"
+                    >التالي</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column (4 Cols): Checkout & Summary */}
+        <div className="col-span-12 lg:col-span-4 bg-[#c3c6bb] border border-[#222222] p-4 space-y-4">
+          <h3 className="text-sm font-extrabold text-[#000000] border-b border-[#888888] pb-2">
+            بيانات التحصيل والتصفية
+          </h3>
+
+          <div className="space-y-3 text-xs font-bold text-[#000000]">
+            
+            {/* Sale Type */}
+            <div>
+              <label className="block text-[#000000] mb-1">نوع البيع</label>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 bg-[#b8bcb2] p-1 border border-[#888888]">
+                <button
+                  type="button"
+                  onClick={() => setSaleType("retail")}
+                  className={`h-8 text-xs font-bold cursor-pointer ${saleType === "retail" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#000000]"}`}
+                >قطاعي</button>
+                <button
+                  type="button"
+                  onClick={() => setSaleType("wholesale")}
+                  className={`h-8 text-xs font-bold cursor-pointer ${saleType === "wholesale" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#000000]"}`}
+                >جملة</button>
+              </div>
+            </div>
+
+            {/* Customer Name */}
+            <div>
+              <label className="block text-[#000000] mb-1">اسم العميل</label>
+              <input
+                ref={customerInputRef}
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="اسم العميل..."
+                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+              />
+            </div>
+
+            {/* Totals Breakdown */}
+            <div className="bg-[#b8bcb2] p-3 border border-[#888888] space-y-2">
+              <div className="flex justify-between">
+                <span className="text-[#555555]">المجموع الفرعي:</span>
+                <span className="font-mono">{(subtotal || 0).toFixed(2)} ج.م</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#555555]">الضريبة ({taxRate}%):</span>
+                <span className="font-mono">{(taxAmount || 0).toFixed(2)} ج.م</span>
+              </div>
+              <div className="pt-2 border-t border-[#888888] space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-[#000000] font-bold">الخصم (% نسبة):</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={discountPercent !== "" ? discountPercent : ""}
+                    onChange={(e) => handleDiscountPercentChange(e.target.value)}
+                    className="w-24 h-7 bg-[#c3c6bb] border border-[#888888] text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+                    placeholder="0 %"
+                  />
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[#000000] font-bold">الخصم (قيمة ج.م):</span>
+                  <input
+                    ref={discountInputRef}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={discount || ""}
+                    onChange={(e) => handleDiscountAmountChange(e.target.value)}
+                    className="w-24 h-7 bg-[#c3c6bb] border border-[#888888] text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Final Total Display */}
+            <div className="bg-[#222222] text-[#c3c6bb] p-3 flex justify-between items-center font-black text-sm">
+              <span>الإجمالي النهائي:</span>
+              <span className="text-xl font-mono">{(total || 0).toFixed(2)} <span className="text-xs">ج.م</span></span>
+            </div>
+
+            {/* Payment Options */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+              <div>
+                <label className="block text-[#000000] mb-1">طريقة الدفع</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e: any) => setPaymentMethod(e.target.value)}
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-2 text-right text-xs font-bold text-[#000000] cursor-pointer focus:outline-none focus:border-[#222222]"
+                >
+                  <option value="cash">نقداً (كاش)</option>
+                  <option value="instapay">انستاباي</option>
+                  <option value="visa">بطاقة بنكية</option>
+                  <option value="vodafone">محفظة إلكترونية</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[#000000] mb-1">الخزنة / الإيداع</label>
+                <select
+                  value={paymentSource}
+                  onChange={(e: any) => setPaymentSource(e.target.value)}
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-2 text-right text-xs font-bold text-[#000000] cursor-pointer focus:outline-none focus:border-[#222222]"
+                >
+                  <option value="cash_register">درج الكاشير</option>
+                  <option value="main_safe">الخزنة الرئيسية</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+              <div>
+                <label className="block text-[#000000] mb-1">المدفوع</label>
+                <input
+                  ref={paidInputRef}
+                  type="number"
+                  step="0.01"
+                  value={paid === 0 ? "" : paid}
+                  onChange={(e) => setPaid(Number(e.target.value))}
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  placeholder="0.00"
+                />
+                <div className="flex gap-1 mt-1">
+                  <button type="button" onClick={() => setPaid(total)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                  <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
+                  <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
+                  <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[#000000] mb-1">الباقي</label>
+                <div className="w-full h-9 bg-[#b8bcb2] border border-[#888888] flex items-center justify-center font-bold font-mono">
+                  {(remaining || 0).toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            {/* Submit */}
+            <button
+              onClick={handleSubmitInvoice}
+              disabled={loading || cart.length === 0}
+              className="w-full h-10 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 cursor-pointer disabled:opacity-40"
+            >
+              <Wallet size={16} strokeWidth={1.5} />
+              <span>{loading ? "جاري الحفظ..." : "حفظ وتأكيد الفاتورة"}</span>
+            </button>
+
+          </div>
+        </div>
+
+      </div>
+
+      {/* Invoice History Modal */}
+      {showInvoiceHistory && (
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50">
+          <div className="bg-[#c3c6bb] border border-[#222222] p-4 w-full max-w-2xl relative space-y-4 max-h-[90vh] flex flex-col">
+            <button
+              onClick={() => setShowInvoiceHistory(false)}
+              className="absolute top-3 left-3 w-7 h-7 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+            <h3 className="text-sm font-black text-[#000000] border-b border-[#888888] pb-2">
+              سجل الفواتير السابقة
+            </h3>
+            <div className="overflow-y-auto flex-1 bg-white border border-[#888888]">
+              {historyLoading ? (
+                <div className="p-8 text-center text-[#555555] font-bold">جاري تحميل الفواتير...</div>
+              ) : historyInvoices.length > 0 ? (
+                <table className="w-full text-sm text-center border-collapse">
+                  <thead>
+                    <tr className="bg-[#222222] text-[#c3c6bb]">
+                      <th className="py-2 px-3">رقم الفاتورة</th>
+                      <th className="py-2 px-3">العميل</th>
+                      <th className="py-2 px-3">التاريخ</th>
+                      <th className="py-2 px-3">الإجمالي</th>
+                      <th className="py-2 px-3">إجراء</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#888888]/40">
+                    {historyInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-[#b8bcb2] transition-colors text-black font-bold">
+                        <td className="py-2 px-3 font-mono">{inv.invoice_number}</td>
+                        <td className="py-2 px-3">{inv.customer_supplier_name || "عميل نقدي"}</td>
+                        <td className="py-2 px-3 font-mono">{inv.date}</td>
+                        <td className="py-2 px-3 font-mono">{(inv.total || 0).toFixed(2)} ج.م</td>
+                        <td className="py-2 px-3">
+                          <button
+                            onClick={() => handleReprintInvoice(inv.id)}
+                            className="bg-[#222222] text-[#c3c6bb] hover:bg-[#000000] px-3 py-1 font-bold text-xs flex items-center gap-1 mx-auto cursor-pointer"
+                          >
+                            <Printer size={12} /> طباعة
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="p-8 text-center text-[#555555] font-bold">لا توجد فواتير سابقة.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Thermal Print Modal */}
       {showPrintModal && printData && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 z-50 overflow-y-auto no-print">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-sm shadow-xl relative animate-fade-in flex flex-col">
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50">
+          <div className="bg-[#c3c6bb] border border-[#222222] p-4 w-full max-w-sm relative space-y-3">
             <button
               id="btn-close-print-modal"
               onClick={() => {
                 setShowPrintModal(false);
                 setPrintData(null);
               }}
-              className="absolute top-4 left-4 w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition-colors"
+              className="absolute top-3 left-3 w-7 h-7 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] cursor-pointer"
             >
-              <X size={16} strokeWidth={2.5}/>
+              <X size={14} />
             </button>
 
-            <h3 className="text-lg font-black text-slate-900 text-center mb-1">فاتورة مبيعات</h3>
-            <p className="text-[11px] text-slate-500 text-center mb-6 font-bold">ملخص توثيق الفاتورة</p>
+            <h3 className="text-xs font-black text-[#000000] text-center border-b border-[#888888] pb-2">
+              فاتورة مبيعات مبسطة
+            </h3>
 
-            {/* Receipt container simulation */}
             <div
               id="thermal-receipt-printable-area"
-              className="bg-white p-4 mx-auto font-mono text-slate-900 space-y-4 printable-receipt text-right border border-slate-200 shadow-sm relative rounded-sm"
-              style={{ direction: "rtl", width: "80mm", minWidth: "80mm", maxWidth: "80mm" }}
+              className="printable-receipt"
+              style={{
+                direction: "rtl",
+                width: "302px",
+                minWidth: "302px",
+                maxWidth: "302px",
+                boxSizing: "border-box",
+                backgroundColor: "#ffffff",
+                color: "#000000",
+                padding: "16px 12px",
+                margin: "0 auto",
+                fontFamily: "Arial, Tahoma, sans-serif",
+                fontSize: "11px",
+                border: "1px solid #000000",
+                lineHeight: "1.4"
+              }}
             >
-              <div className="text-center space-y-1 relative z-0 text-slate-900">
-                <h4 className="font-black text-sm tracking-tight">{printData.marketName || "سوبرماركت المدينة"}</h4>
-                <p className="text-[10px] text-slate-600 font-bold">هاتف: {printData.marketPhone || "غير مسجل"} - سجل تجاري مبسط</p>
-                <div className="border-b border-dashed border-slate-300 my-2"></div>
-                <p className="text-[11px] bg-slate-100 text-slate-900 border border-slate-300 inline-block px-3 py-0.5 rounded font-black tracking-widest mt-1">فاتورة مبسطة</p>
-              </div>
-
-              <div className="space-y-1 text-[11px] pt-2">
-                <div className="flex justify-between"><span className="font-bold text-slate-500">رقم الفاتورة:</span> <span className="font-black">{printData.invoice_number}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-500">اليوم والتاريخ:</span> <span className="font-black text-[10px]">{printData.arabicDateStr || printData.date}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-500">العميل:</span> <span className="font-black">{printData.customer_name}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-500">الكاشير:</span> <span className="font-black">{printData.cashier}</span></div>
-              </div>
-
-               {/* Invoice table header */}
-               <div className="border-t-2 border-slate-900 pt-2 pb-1 mt-2">
-                <div className="flex justify-between font-black text-[10px] pb-1 border-b border-dashed border-slate-300 uppercase">
-                  <span className="w-1/2 text-right">الصنف</span>
-                  <span className="w-1/4 text-center">السعر</span>
-                  <span className="w-1/4 text-left">الإجمالي</span>
+              {/* Receipt Header */}
+              <div style={{ textAlign: "center", marginBottom: "8px" }}>
+                <h4 style={{ fontSize: "15px", fontWeight: "900", margin: "0 0 2px 0", color: "#000000" }}>
+                  {printData.marketName || "سوبرماركت المدينة المنورة"}
+                </h4>
+                {printData.marketPhone && (
+                  <p style={{ fontSize: "10px", margin: "0", color: "#444444" }}>
+                    هاتف: {printData.marketPhone}
+                  </p>
+                )}
+                <div style={{ margin: "6px 0 4px 0", padding: "2px 0", borderTop: "1px solid #000000", borderBottom: "1px solid #000000", fontWeight: "bold", fontSize: "11px" }}>
+                  إيصال مبيعات
                 </div>
-                {/* List items */}
-                <div className="py-2 text-[11px] space-y-2 text-slate-900 font-bold">
+              </div>
+
+              {/* Receipt Meta Details */}
+              <div style={{ fontSize: "10px", fontWeight: "bold", borderBottom: "1px dashed #000000", paddingBottom: "6px", marginBottom: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>رقم الفاتورة:</span>
+                  <span style={{ fontFamily: "monospace", fontSize: "11px" }}>{printData.invoice_number}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>التاريخ:</span>
+                  <span>{printData.arabicDateStr || printData.date}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>العميل:</span>
+                  <span>{printData.customer_name || "عميل نقدي"}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>الكاشير:</span>
+                  <span>{printData.cashier || "النظام"}</span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10px", marginBottom: "8px" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1.5px solid #000000", fontWeight: "900" }}>
+                    <th style={{ textAlign: "right", paddingBottom: "4px" }}>الصنف</th>
+                    <th style={{ textAlign: "center", paddingBottom: "4px", width: "32px" }}>ك</th>
+                    <th style={{ textAlign: "center", paddingBottom: "4px", width: "45px" }}>السعر</th>
+                    <th style={{ textAlign: "left", paddingBottom: "4px", width: "55px" }}>الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {printData.items.map((it: any, index: number) => (
-                    <div key={index} className="flex justify-between items-start">
-                      <span className="w-1/2 text-right leading-tight pr-1">
-                        {it.name} <br />
-                        <span className="text-slate-500 text-[10px]">عدد: {it.quantity} {it.unit}</span>
-                      </span>
-                      <span className="w-1/4 text-center mt-1">{(it.price || 0).toFixed(1)}</span>
-                      <span className="w-1/4 text-left mt-1">{(it.total || 0).toFixed(2)}</span>
-                    </div>
+                    <tr key={index} style={{ borderBottom: "1px dashed #dddddd" }}>
+                      <td style={{ textAlign: "right", padding: "4px 0", fontWeight: "bold", wordBreak: "break-word" }}>
+                        {it.name}
+                      </td>
+                      <td style={{ textAlign: "center", padding: "4px 0", fontFamily: "monospace" }}>
+                        {it.quantity}
+                      </td>
+                      <td style={{ textAlign: "center", padding: "4px 0", fontFamily: "monospace" }}>
+                        {(it.price || 0).toFixed(1)}
+                      </td>
+                      <td style={{ textAlign: "left", padding: "4px 0", fontWeight: "bold", fontFamily: "monospace" }}>
+                        {(it.total || 0).toFixed(2)}
+                      </td>
+                    </tr>
                   ))}
-                </div>
-              </div>
+                </tbody>
+              </table>
 
-              {/* Total calculations */}
-              <div className="border-t-2 border-slate-900 pt-2 space-y-1 text-[11px] text-slate-800">
-                <div className="flex justify-between font-bold">
-                  <span>الإجمالي الجزئي</span>
-                  <span>{printData.subtotal.toFixed(2)}</span>
+              {/* Totals Summary */}
+              <div style={{ borderTop: "1.5px solid #000000", paddingTop: "6px", fontSize: "10px", fontWeight: "bold" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "2px" }}>
+                  <span>المجموع الفرعي:</span>
+                  <span style={{ fontFamily: "monospace" }}>{(printData.subtotal || 0).toFixed(2)} ج.م</span>
                 </div>
+
                 {printData.tax > 0 && (
-                  <div className="flex justify-between font-bold text-slate-600">
-                    <span>قيمة موضافة</span>
-                    <span>{printData.tax.toFixed(2)}</span>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "2px" }}>
+                    <span>الضريبة:</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.tax || 0).toFixed(2)} ج.م</span>
                   </div>
                 )}
-                 {printData.discount > 0 && (
-                  <div className="flex justify-between font-bold text-red-600">
-                    <span>خصم مستقطع</span>
-                    <span>-{printData.discount.toFixed(2)}</span>
+
+                {printData.discount > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "2px" }}>
+                    <span>الخصم:</span>
+                    <span style={{ fontFamily: "monospace" }}>-{(printData.discount || 0).toFixed(2)} ج.م</span>
                   </div>
                 )}
-                <div className="flex justify-between font-black text-sm bg-slate-100 p-2 rounded-lg mt-2 border border-slate-200">
-                  <span>الصافي النهائي</span>
-                  <span>{printData.total.toFixed(2)}</span>
+
+                <div style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  backgroundColor: "#000000",
+                  color: "#ffffff",
+                  padding: "5px 6px",
+                  fontWeight: "900",
+                  fontSize: "12px",
+                  marginTop: "4px",
+                  marginBottom: "4px"
+                }}>
+                  <span>الإجمالي النهائي:</span>
+                  <span style={{ fontFamily: "monospace" }}>{(printData.total || 0).toFixed(2)} ج.م</span>
                 </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginTop: "4px" }}>
+                  <span>طريقة الدفع:</span>
+                  <span style={{ fontFamily: "monospace", fontWeight: "bold" }}>
+                    {printData.payment_method === "cash" ? "نقدي" : printData.payment_method === "visa" ? "فيزا" : printData.payment_method === "instapay" ? "إنستاباي" : printData.payment_method === "vodafone" ? "فودافون كاش" : "غير محدد"}
+                  </span>
+                </div>
+                {printData.paid !== undefined && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#333333", marginTop: "2px" }}>
+                    <span>المدفوع:</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.paid || 0).toFixed(2)} ج.م</span>
+                  </div>
+                )}
+                {printData.remaining !== undefined && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#333333", marginTop: "2px" }}>
+                    <span>الباقي:</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.remaining || 0).toFixed(2)} ج.م</span>
+                  </div>
+                )}
               </div>
 
-               <div className="text-center pt-4 pb-2 border-t-2 border-slate-900 text-[10px] text-slate-500 font-bold mt-4">
-                <p>شكراً لثقتكم بنا</p>
+              {/* Footer */}
+              <div style={{ textAlign: "center", marginTop: "10px", paddingTop: "6px", borderTop: "1px dashed #000000", fontSize: "9px", fontWeight: "bold", color: "#222222" }}>
+                <p style={{ margin: "0 0 2px 0" }}>شكراً لتسوقكم معنا! يسعدنا خدمتكم دائماً.</p>
+                <p style={{ margin: "0", fontSize: "8px", color: "#666666", fontFamily: "monospace" }}>InnoCode POS System</p>
               </div>
             </div>
 
-            {/* Automation image-save status alert */}
-            {imageSavedStatus && (
-              <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-center font-bold text-slate-600">
-                {imageSavedStatus}
-              </div>
-            )}
 
-            {/* Print trigger button */}
-            <div className="mt-4 flex gap-3">
-              <button
-                onClick={handleManualPrint}
-                className="flex-1 bg-slate-900 hover:bg-black text-white font-black py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
-              >
-                <Printer size={18} strokeWidth={2.5}/>
-                <span>طباعة الفاتورة</span>
-              </button>
-            </div>
+            <button
+              onClick={handleManualPrint}
+              className="w-full h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Printer size={14} />
+              <span>طباعة</span>
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
-
