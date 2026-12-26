@@ -1,6 +1,6 @@
 const licenseFunctionUrl = process.env.YMARKET_LICENSE_FUNCTION_URL || "https://wxnuzpjttdfbnsourvlq.supabase.co/functions/v1/ymarket-license";
 
-export default function handler(req: any, res: any) {
+export default async function handler(req: any, res: any) {
   if (req.method === "GET") {
     return res.status(200).json({ service: "YMARKET License API", status: "online", actions: ["validate", "issue"] });
   }
