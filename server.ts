@@ -30,9 +30,13 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
-  app.get("/api/license/device", (_req, res) => res.json({ deviceId, message: "أدخل مفتاح الاشتراك الصادر لهذا الجهاز." }));
+  app.get("/api/license/device", (_req, res) => {
+    if (installationLocked) return res.status(423).json({ error: "هذا التثبيت مرتبط بجهاز آخر." });
+    return res.json({ deviceId, message: "أدخل مفتاح الاشتراك الصادر لهذا الجهاز." });
+  });
   app.get("/api/license/status", async (_req, res) => {
     try {
+      if (installationLocked) return res.status(423).json({ active: false, error: "هذا التثبيت مرتبط بجهاز آخر." });
       const stored = await readEncryptedLicense();
       if (!stored) return res.json({ active: false, deviceId, error: "License not activated" });
       if (stored.deviceId !== deviceId) return res.status(403).json({ active: false, deviceId, error: "License is bound to another device" });
@@ -61,6 +65,7 @@ async function startServer() {
   });
   app.post("/api/license/activate", async (req, res) => {
     try {
+      if (installationLocked) return res.status(423).json({ error: "هذا التثبيت مرتبط بجهاز آخر." });
       const result = await callLicenseApi({ action: "validate", token: req.body?.token, deviceId });
       if (!result.ok || !result.data?.active) return res.status(403).json(result.data);
       const now = new Date().toISOString();
@@ -100,13 +105,46 @@ async function startServer() {
   const db = new sqlite3.Database(dbPath);
   const backupsDir = process.env.YMARKET_BACKUP_DIR || path.join(dataDir, "backups");
   const licenseFile = path.join(dataDir, "license.dat");
+  const installationFile = path.join(dataDir, "installation.dat");
   const legacyLicenseFile = path.join(dataDir, "license.json");
   const licenseApiUrl = process.env.YMARKET_LICENSE_API_URL || "https://ymarket-pos.vercel.app/api/license";
   fs.mkdirSync(backupsDir, { recursive: true });
 
   const deviceId = crypto.createHash("sha256").update(`${os.hostname()}|${os.platform()}|${os.arch()}|${dataDir}`).digest("hex");
   const licenseEncryptionKey = crypto.createHash("sha256").update(`YMARKET-OFFLINE-LICENSE|${deviceId}|innocode`).digest();
+  const installationEncryptionKey = crypto.createHash("sha256").update(`YMARKET-INSTALLATION|${deviceId}|innocode`).digest();
   const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
+  let installationLocked = false;
+
+  function encryptInstallation(payload: Record<string, unknown>) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", installationEncryptionKey, iv);
+    const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `YMARKET-INSTALLATION-V1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+  }
+
+  function decryptInstallation(value: string): Record<string, any> {
+    const [version, ivValue, tagValue, encryptedValue] = value.trim().split(".");
+    if (version !== "YMARKET-INSTALLATION-V1" || !ivValue || !tagValue || !encryptedValue) throw new Error("Invalid installation format");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", installationEncryptionKey, Buffer.from(ivValue, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagValue, "base64url"));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(encryptedValue, "base64url")), decipher.final()]).toString("utf8"));
+  }
+
+  async function initializeInstallationBinding() {
+    if (!fs.existsSync(installationFile)) {
+      const now = new Date().toISOString();
+      await fs.promises.writeFile(installationFile, encryptInstallation({ version: 1, deviceId, createdAt: now, hostname: os.hostname(), platform: os.platform(), arch: os.arch() }), "utf8");
+      return;
+    }
+    try {
+      const identity = decryptInstallation(await fs.promises.readFile(installationFile, "utf8"));
+      if (identity.deviceId !== deviceId) installationLocked = true;
+    } catch {
+      installationLocked = true;
+    }
+  }
 
   function encryptLicense(payload: Record<string, unknown>) {
     const iv = crypto.randomBytes(12);
@@ -2658,6 +2696,8 @@ async function startServer() {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
+
+  await initializeInstallationBinding();
 
   app.listen(PORT, "127.0.0.1", () => {
     console.log(`Server running on http://localhost:${PORT}`);
