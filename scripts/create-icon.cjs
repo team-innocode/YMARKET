@@ -19,17 +19,33 @@ for (let y = 0; y < size; y++) {
   }
 }
 
-// هندسة حرف «ي» بشكل واضح حتى في أحجام الأيقونة الصغيرة.
-for (let y = 62; y < 188; y++) {
-  for (let x = 58; x < 198; x++) {
-    const left = Math.abs(x - (128 - (y - 62) * 0.47)) < 13;
-    const right = Math.abs(x - (128 + (y - 62) * 0.47)) < 13;
-    const stem = y > 120 && Math.abs(x - 128) < 13;
-    if (left || right || stem) setPixel(x, y, 238, 185, 74);
+// عربة تسوق واضحة، حتى تظهر هوية المتجر في الاختصارات وملف التثبيت.
+const orange = [238, 185, 74];
+const green = [111, 190, 132];
+const line = (x1, y1, x2, y2, width, color) => {
+  const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+  for (let i = 0; i <= steps; i++) {
+    const t = steps ? i / steps : 0;
+    const x = Math.round(x1 + (x2 - x1) * t);
+    const y = Math.round(y1 + (y2 - y1) * t);
+    for (let yy = -width; yy <= width; yy++) {
+      for (let xx = -width; xx <= width; xx++) {
+        if (xx * xx + yy * yy <= width * width) setPixel(x + xx, y + yy, ...color);
+      }
+    }
   }
-}
-for (let x = 77; x < 180; x++) {
-  for (let y = 178; y < 193; y++) setPixel(x, y, 111, 190, 132);
+};
+line(62, 78, 88, 78, 8, orange);
+line(88, 78, 105, 171, 8, orange);
+line(105, 171, 191, 171, 8, orange);
+line(100, 105, 195, 105, 8, orange);
+line(105, 105, 116, 157, 8, orange);
+line(195, 105, 181, 157, 8, orange);
+line(116, 157, 181, 157, 8, orange);
+for (const [x, y] of [[119, 194], [174, 194]]) {
+  for (let yy = y - 12; yy <= y + 12; yy++) for (let xx = x - 12; xx <= x + 12; xx++) {
+    if ((xx - x) ** 2 + (yy - y) ** 2 <= 12 ** 2) setPixel(xx, yy, ...green);
+  }
 }
 
 const crc32 = (buffer) => {
