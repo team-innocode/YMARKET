@@ -11,6 +11,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist release",
     "desktop:build": "npm run build && node scripts/create-icon.cjs && electron-builder --win nsis --x64 --publish never",
+    "desktop:update-package": "npm run build && node scripts/create-update-package.cjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
