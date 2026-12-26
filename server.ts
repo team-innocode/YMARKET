@@ -5,7 +5,11 @@ import path from "path";
 import sqlite3 from "sqlite3";
 import crypto from "crypto";
 import os from "os";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import { createServer as createViteServer } from "vite";
+
+const execFileAsync = promisify(execFile);
 
 async function startServer() {
   const app = express();
@@ -13,9 +17,15 @@ async function startServer() {
   const dataDir = process.env.YMARKET_DATA_DIR || process.cwd();
   const distPath = process.env.YMARKET_DIST_DIR || path.join(process.cwd(), "dist");
   const publicDir = process.env.YMARKET_PUBLIC_DIR || path.join(process.cwd(), "public");
+  const updatesDir = path.join(dataDir, "updates");
+  const updateUploadDir = path.join(updatesDir, "incoming");
+  const activeUpdateDir = path.join(updatesDir, "active");
+  const rollbackDir = path.join(updatesDir, "rollback");
 
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(publicDir, { recursive: true });
+  fs.mkdirSync(updateUploadDir, { recursive: true });
+  fs.mkdirSync(rollbackDir, { recursive: true });
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
@@ -77,6 +87,12 @@ async function startServer() {
       const result = await callLicenseApi({ action: "issue", ...req.body });
       res.status(result.ok ? 200 : 400).json(result.data);
     } catch (error: any) { res.status(503).json({ error: `License service unavailable: ${error.message}` }); }
+  });
+
+  const updateUpload = multer({
+    dest: updateUploadDir,
+    limits: { fileSize: 300 * 1024 * 1024 },
+    fileFilter: (_req, file, callback) => callback(null, /\.zip$/i.test(file.originalname)),
   });
 
   // Initialize SQLite Database
@@ -190,6 +206,86 @@ async function startServer() {
 
   await createAutomaticBackup();
   const backupTimer = setInterval(createAutomaticBackup, 60_000);
+
+  async function runArchiveCommand(command: string, args: string[]) {
+    return execFileAsync(command, args, { windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+  }
+
+  async function listZipEntries(archivePath: string) {
+    try {
+      return String((await runArchiveCommand("tar", ["-tf", archivePath])).stdout);
+    } catch (error) {
+      if (process.platform !== "win32") throw error;
+      const safePath = archivePath.replace(/'/g, "''");
+      const command = `$zip=[IO.Compression.ZipFile]::OpenRead('${safePath}'); try { $zip.Entries | ForEach-Object { $_.FullName } } finally { $zip.Dispose() }`;
+      return String((await runArchiveCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command])).stdout);
+    }
+  }
+
+  async function validateUpdateArchive(archivePath: string) {
+    const entries = (await listZipEntries(archivePath)).split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean);
+    if (!entries.length || entries.some((entry) => path.isAbsolute(entry) || /^[A-Za-z]:[\\/]/.test(entry) || entry.split(/[\\/]/).includes(".."))) {
+      throw new Error("ملف التحديث يحتوي على مسارات غير آمنة.");
+    }
+    return entries;
+  }
+
+  async function extractUpdateArchive(archivePath: string, destination: string) {
+    try {
+      await runArchiveCommand("tar", ["-xf", archivePath, "-C", destination]);
+    } catch (error) {
+      if (process.platform !== "win32") throw error;
+      const safeArchive = archivePath.replace(/'/g, "''");
+      const safeDestination = destination.replace(/'/g, "''");
+      const command = `Expand-Archive -LiteralPath '${safeArchive}' -DestinationPath '${safeDestination}' -Force`;
+      await runArchiveCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]);
+    }
+  }
+
+  async function findUpdateRoot(directory: string): Promise<string | null> {
+    if (fs.existsSync(path.join(directory, "dist", "server.cjs"))) return directory;
+    const children = await fs.promises.readdir(directory, { withFileTypes: true });
+    for (const child of children) {
+      if (!child.isDirectory()) continue;
+      const candidate = path.join(directory, child.name);
+      if (fs.existsSync(path.join(candidate, "dist", "server.cjs"))) return candidate;
+    }
+    return null;
+  }
+
+  // يستقبل حزمة تشغيل مبنية فقط. ملفات المصدر وحدها لا يمكن تركيبها داخل نسخة Windows.
+  app.post("/api/developer/update", updateUpload.single("update"), async (req, res) => {
+    let archivePath = req.file?.path;
+    let stagingDir = "";
+    try {
+      if (req.body?.passwordConfirm !== "yrcode") return res.status(401).json({ error: "كلمة مرور المبرمج غير صحيحة." });
+      if (!req.file) return res.status(400).json({ error: "اختار ملف تحديث بصيغة ZIP." });
+
+      await validateUpdateArchive(archivePath);
+      stagingDir = path.join(updatesDir, `staging-${crypto.randomUUID()}`);
+      await fs.promises.mkdir(stagingDir, { recursive: true });
+      await extractUpdateArchive(archivePath, stagingDir);
+      const updateRoot = await findUpdateRoot(stagingDir);
+      if (!updateRoot) {
+        throw new Error("الحزمة غير صالحة. لازم تحتوي على dist/server.cjs وملفات تشغيل مبنية.");
+      }
+
+      await createAutomaticBackup();
+      if (fs.existsSync(activeUpdateDir)) {
+        const rollbackPath = path.join(rollbackDir, `update-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+        await fs.promises.rename(activeUpdateDir, rollbackPath);
+      }
+      await fs.promises.rename(updateRoot, activeUpdateDir);
+      if (updateRoot !== stagingDir) await fs.promises.rm(stagingDir, { recursive: true, force: true });
+      res.json({ success: true, message: "تم تجهيز التحديث بأمان. سيتم إعادة تشغيل التطبيق الآن مع الحفاظ على بيانات العميل." });
+      setTimeout(() => process.exit(0), 700);
+    } catch (error: any) {
+      if (stagingDir) await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+      res.status(400).json({ error: error.message || "تعذر تثبيت التحديث." });
+    } finally {
+      if (archivePath) await fs.promises.rm(archivePath, { force: true }).catch(() => {});
+    }
+  });
 
   await dbRun(`
     CREATE TABLE IF NOT EXISTS suppliers (
