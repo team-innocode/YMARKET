@@ -9,12 +9,13 @@ import {
   Users,
   ClipboardList,
   LogOut,
-  Sparkles,
-  Store,
-  Settings,
+  Settings, Banknote,
   ClipboardCheck,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Cpu,
+  Terminal,
+  FileText
 } from "lucide-react";
 import { User } from "../types";
 
@@ -52,47 +53,58 @@ export default function Sidebar({
     { id: "dashboard", label: "الشاشة الرئيسية", icon: LayoutDashboard, permission: null },
     { id: "sales", label: "لوحة الكاشير", icon: ShoppingCart, permission: "sales" },
     { id: "purchases", label: "فاتورة مشتريات", icon: TrendingDown, permission: "purchases" },
+    { id: "invoices_register", label: "سجل الفواتير", icon: FileText, permission: "reports" },
     { id: "items", label: "إدارة الأصناف", icon: Package, permission: "items" },
-    { id: "inventory_audit", label: "جرد مخزن كلي", icon: ClipboardCheck, permission: "items" },
-    { id: "suppliers", label: "الموردين", icon: Truck, permission: "suppliers" },
-    { id: "reports", label: "التقارير", icon: BarChart3, permission: "reports" },
-    { id: "users", label: "المستخدمين", icon: Users, permission: "users" },
+    { id: "inventory_audit", label: "جرد المخزن الكلي", icon: ClipboardCheck, permission: "items" },
+    { id: "suppliers", label: "سجل الموردين", icon: Truck, permission: "suppliers" },
+    { id: "reports", label: "التقارير المحاسبية", icon: BarChart3, permission: "reports" },
+    { id: "users", label: "إدارة المستخدمين", icon: Users, permission: "users" },
     { id: "logs", label: "سجل العمليات", icon: ClipboardList, permission: "reports" },
-    { id: "settings", label: "إعدادات المتجر", icon: Settings, permission: "admin" }
+    { id: "settings", label: "إعدادات النظام", icon: Settings, permission: "admin" },
+    { id: "treasury", label: "اللوحة المالية", icon: Banknote, permission: "admin" },
+    { id: "developer", label: "لوحة تحكم المبرمج", icon: Terminal, permission: "developer" }
   ];
 
-  // Filter tabs by user permissions (admin gets everything)
+  // Filter tabs by user permissions (developer and admin get full access)
   const allowedTabs = tabs.filter((tab) => {
+    if (currentUser.role === "developer") return true;
+    if (tab.permission === "developer") return false;
     if (tab.permission === null) return true;
     if (currentUser.role === "admin") return true;
     if (tab.permission === "admin") return false;
-    return currentUser.permissions.includes(tab.permission);
+    return currentUser.permissions?.includes(tab.permission);
   });
 
-  const VISIBLE_TABS_COUNT = 5;
-  const visibleTabs = showAllTabs ? allowedTabs.slice(VISIBLE_TABS_COUNT) : allowedTabs.slice(0, VISIBLE_TABS_COUNT);
+  const VISIBLE_TABS_COUNT = 9;
+  const visibleTabs = showAllTabs ? allowedTabs : allowedTabs.slice(0, VISIBLE_TABS_COUNT);
   const hasMoreTabs = allowedTabs.length > VISIBLE_TABS_COUNT;
 
   return (
-    <div className="flex flex-col h-full bg-white md:bg-white/90 md:backdrop-blur-2xl rounded-3xl md:rounded-[2.5rem] shadow-2xl md:shadow-[0_10px_40px_-10px_rgba(0,0,0,0.08)] border-[4px] border-[#222] select-none overflow-hidden relative" id="sidebar-container">
-      {/* Decorative gradient blur background */}
-      <div className="absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-slate-50/80 to-transparent pointer-events-none -z-10 hidden md:block"></div>
+    <div className="flex flex-col h-full bg-[#c3c6bb] select-none overflow-hidden font-sans" id="sidebar-container">
       
-      {/* App Branding Capsule matching Professional Polish design HTML */}
-      <div className="p-6 md:p-8 border-b border-slate-100/50 flex items-center justify-between gap-3 shrink-0 relative z-10" id="sidebar-brand">
-        <div className="text-right flex-1">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tighter">YMARKET</h1>
-          <p className="text-[10px] text-slate-500 font-bold mt-1 uppercase tracking-widest max-w-[120px] truncate">{marketName}</p>
+      {/* Brand & Market Header */}
+      <div className="p-4 border-b border-[#222222] flex flex-col gap-2 shrink-0 bg-[#c3c6bb]" id="sidebar-brand">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Cpu size={16} strokeWidth={1.5} className="text-[#000000]" />
+            <span className="text-xs font-black text-[#000000] tracking-wider font-sans">إينوكود الرقمية</span>
+          </div>
+          <span className="text-xs font-bold text-[#555555] font-mono">الإصدار ٣.٢</span>
         </div>
-        <div className="w-12 h-12 bg-gradient-to-br from-slate-800 to-slate-950 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-slate-900/20 shrink-0 transform transition-transform hover:scale-105">
-          <Store size={22} strokeWidth={2} className="text-white" />
+
+        <div className="pt-2 border-t border-[#888888] text-right">
+          <h1 className="text-xs font-extrabold text-[#000000] truncate">{marketName}</h1>
+          <p className="text-xs text-[#555555] font-semibold mt-0.5">الفرع الرئيسي | نشط</p>
         </div>
       </div>
 
-      {/* Navigation Links List */}
-      <nav className="flex-1 p-4 md:p-5 flex flex-col gap-1 overflow-y-auto relative z-10 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" id="sidebar-navigation">
-        <p className="text-[10px] font-bold text-slate-400 px-4 uppercase tracking-widest text-right mb-3 mt-1">القائمة</p>
-        <div className="space-y-1.5 flex-1">
+      {/* Navigation Items List */}
+      <nav className="flex-1 py-3 px-0 flex flex-col overflow-y-auto" id="sidebar-navigation">
+        <div className="px-4 pb-2 text-xs font-bold text-[#555555] uppercase tracking-wider">
+          أقسام المنظومة
+        </div>
+
+        <div className="space-y-1 flex-1">
           {visibleTabs.map((tab) => {
             const IconComponent = tab.icon;
             const isActive = activeTab === tab.id;
@@ -102,16 +114,15 @@ export default function Sidebar({
                 key={tab.id}
                 id={`sidebar-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl transition-all duration-300 text-sm font-bold border-2 ${
+                className={`w-full h-9 flex items-center gap-2 px-4 transition-colors text-xs text-right cursor-pointer ${
                   isActive
-                    ? "bg-slate-900 text-white shadow-md shadow-slate-900/10 border-slate-900 translate-x-[-4px]"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 border-transparent hover:border-slate-100"
+                    ? "bg-[#222222] text-[#c3c6bb] font-bold"
+                    : "text-[#222222] font-bold hover:bg-[#b8bcb2]"
                 }`}
                 style={{ direction: "rtl" }}
               >
-                <IconComponent size={20} strokeWidth={isActive ? 2.5 : 2} className={`${isActive ? "text-white" : "text-slate-400"} transition-colors`} />
-                <span className="flex-1 text-right tracking-tight">{tab.label}</span>
-                {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></div>}
+                <IconComponent size={16} strokeWidth={1.5} className={isActive ? "text-[#c3c6bb]" : "text-[#222222]"} />
+                <span className="flex-1 truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -119,42 +130,31 @@ export default function Sidebar({
           {hasMoreTabs && (
              <button
                onClick={() => setShowAllTabs(!showAllTabs)}
-               className="w-full flex items-center justify-center gap-2 px-4 py-3 mt-2 rounded-2xl transition-all duration-300 text-xs font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-800 border-2 border-dashed border-slate-200"
+               className="w-full h-9 flex items-center justify-between px-4 text-xs font-bold text-[#444444] hover:text-[#000000] hover:bg-[#b8bcb2] transition-colors cursor-pointer"
              >
-               {showAllTabs ? (
-                 <>
-                   <span>الرجوع للقائمة السابقة</span>
-                   <ChevronUp size={16} strokeWidth={2} />
-                 </>
-               ) : (
-                 <>
-                   <span>طائفة أخرى من القائمة</span>
-                   <ChevronDown size={16} strokeWidth={2} />
-                 </>
-               )}
+               <span>{showAllTabs ? "طي القائمة" : "عرض بقية الأقسام"}</span>
+               {showAllTabs ? <ChevronUp size={14} strokeWidth={1.5} /> : <ChevronDown size={14} strokeWidth={1.5} />}
              </button>
           )}
         </div>
       </nav>
 
-      {/* Modern User Block at bottom */}
-      <div className="p-4 md:p-5 border-t border-slate-100/50 mt-auto shrink-0 relative z-10 bg-white/50 backdrop-blur-md" id="sidebar-user-card">
-        <div className="bg-white border border-slate-100 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-sm hover:shadow-md transition-shadow">
-          <div className="text-right overflow-hidden flex-1">
-            <p className="text-sm font-extrabold truncate text-slate-800 tracking-tight">{currentUser.name}</p>
-            <p className="text-[10px] text-slate-500 mt-0.5 font-bold uppercase tracking-widest">
-              {currentUser.role === "admin" ? "مدير النظام" : currentUser.role === "cashier" ? "كاشير" : "أمين مخزن"}
-            </p>
-          </div>
-          
-          <button
-            onClick={onLogout}
-            title="تسجيل الخروج"
-            className="w-11 h-11 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 shadow-inner flex items-center justify-center text-slate-700 hover:text-slate-900 shrink-0 transition-colors cursor-pointer group"
-          >
-            <LogOut size={18} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
-          </button>
+      {/* User Information & System Footer */}
+      <div className="p-4 border-t border-[#222222] flex items-center justify-between shrink-0 bg-[#c3c6bb]" id="sidebar-user-card">
+        <div className="text-right overflow-hidden">
+          <p className="text-xs font-bold truncate text-[#000000]">{currentUser.name}</p>
+          <p className="text-xs text-[#555555] font-semibold">
+            {currentUser.role === "admin" ? "مدير النظام" : currentUser.role === "cashier" ? "الكاشير" : "المخزن"}
+          </p>
         </div>
+        
+        <button
+          onClick={onLogout}
+          title="تسجيل الخروج"
+          className="w-8 h-8 flex items-center justify-center text-[#222222] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] transition-colors cursor-pointer"
+        >
+          <LogOut size={16} strokeWidth={1.5} />
+        </button>
       </div>
     </div>
   );
