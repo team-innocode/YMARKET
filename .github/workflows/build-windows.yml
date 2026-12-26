@@ -1,0 +1,35 @@
+name: بناء تطبيق Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: جلب المصدر
+        uses: actions/checkout@v4
+
+      - name: إعداد Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: تثبيت الاعتمادات
+        run: npm install --no-audit --no-fund
+
+      - name: بناء المثبت
+        run: npm run desktop:build
+
+      - name: رفع المثبت
+        uses: actions/upload-artifact@v4
+        with:
+          name: ymarket-windows-x64
+          path: release/*.exe
+          if-no-files-found: error
