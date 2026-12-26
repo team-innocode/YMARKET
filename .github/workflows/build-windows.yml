@@ -24,6 +24,17 @@ jobs:
       - name: تثبيت الاعتمادات
         run: npm install --no-audit --no-fund
 
+      - name: تجهيز بيئة البناء داخل التطبيق
+        shell: pwsh
+        run: |
+          $nodeVersion = "22.14.0"
+          Invoke-WebRequest "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -OutFile node-runtime.zip
+          Expand-Archive node-runtime.zip -DestinationPath node-runtime
+          New-Item -ItemType Directory -Force builder | Out-Null
+          Copy-Item "node-runtime/node-v$nodeVersion-win-x64/*" builder -Recurse -Force
+          Remove-Item node-runtime.zip -Force
+          Remove-Item node-runtime -Recurse -Force
+
       - name: بناء المثبت
         run: npm run desktop:build
 
