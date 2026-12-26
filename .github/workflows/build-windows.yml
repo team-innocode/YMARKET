@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -49,3 +49,13 @@ jobs:
             release/*.exe
             release/*.zip
           if-no-files-found: error
+
+      - name: نشر الإصدار في Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: إصدار ي ماركت ${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            release/*.exe
+            release/*.zip
