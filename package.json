@@ -2,7 +2,7 @@
   "name": "react-example",
   "private": true,
   "main": "electron/main.cjs",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
