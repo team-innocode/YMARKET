@@ -253,7 +253,41 @@ async function startServer() {
     return null;
   }
 
-  // يستقبل حزمة تشغيل مبنية فقط. ملفات المصدر وحدها لا يمكن تركيبها داخل نسخة Windows.
+  async function findSourceRoot(directory: string): Promise<string | null> {
+    if (fs.existsSync(path.join(directory, "package.json"))) return directory;
+    const children = await fs.promises.readdir(directory, { withFileTypes: true });
+    for (const child of children) {
+      if (!child.isDirectory()) continue;
+      const candidate = path.join(directory, child.name);
+      if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+    }
+    return null;
+  }
+
+  async function runSourceBuild(sourceRoot: string) {
+    const builderRoot = process.env.YMARKET_BUILDER_DIR || path.join(distPath, "..", "builder");
+    const bundledNode = process.platform === "win32" && fs.existsSync(path.join(builderRoot, "node.exe"))
+      ? path.join(builderRoot, "node.exe")
+      : process.execPath;
+    const bundledNpm = path.join(builderRoot, "node_modules", "npm", "bin", "npm-cli.js");
+    const useBundledNpm = fs.existsSync(bundledNpm);
+    const npmCommand = useBundledNpm ? bundledNode : (process.platform === "win32" ? "npm.cmd" : "npm");
+    const npmPrefix = useBundledNpm ? [bundledNpm] : [];
+    const npmEnvironment = { ...process.env, CI: "1", ELECTRON_RUN_AS_NODE: bundledNode === process.execPath ? "1" : process.env.ELECTRON_RUN_AS_NODE };
+    const npmOptions = { cwd: sourceRoot, env: npmEnvironment, windowsHide: true, timeout: 20 * 60 * 1000, maxBuffer: 16 * 1024 * 1024 };
+    await execFileAsync(npmCommand, [...npmPrefix, "install", "--no-audit", "--no-fund"], npmOptions);
+    await execFileAsync(npmCommand, [...npmPrefix, "run", "build"], npmOptions);
+  }
+
+  async function prepareRuntime(sourceRoot: string, destination: string) {
+    await fs.promises.mkdir(destination, { recursive: true });
+    await fs.promises.cp(path.join(sourceRoot, "dist"), path.join(destination, "dist"), { recursive: true });
+    const sourceAssets = path.join(sourceRoot, "assets");
+    if (fs.existsSync(sourceAssets)) await fs.promises.cp(sourceAssets, path.join(destination, "assets"), { recursive: true });
+    await fs.promises.writeFile(path.join(destination, "update-manifest.json"), JSON.stringify({ name: "YMARKET", type: "runtime-update", installedAt: new Date().toISOString(), preserves: ["database.sqlite", "license.dat", "backups"] }, null, 2));
+  }
+
+  // يقبل ملف المصدر أو حزمة تشغيل جاهزة، ويبني المصدر تلقائياً قبل التثبيت.
   app.post("/api/developer/update", updateUpload.single("update"), async (req, res) => {
     let archivePath = req.file?.path;
     let stagingDir = "";
@@ -265,19 +299,25 @@ async function startServer() {
       stagingDir = path.join(updatesDir, `staging-${crypto.randomUUID()}`);
       await fs.promises.mkdir(stagingDir, { recursive: true });
       await extractUpdateArchive(archivePath, stagingDir);
-      const updateRoot = await findUpdateRoot(stagingDir);
+      let updateRoot = await findUpdateRoot(stagingDir);
       if (!updateRoot) {
-        throw new Error("الحزمة غير صالحة. لازم تحتوي على dist/server.cjs وملفات تشغيل مبنية.");
+        const sourceRoot = await findSourceRoot(stagingDir);
+        if (!sourceRoot) throw new Error("الحزمة غير صالحة. لازم تحتوي على package.json أو dist/server.cjs.");
+        await runSourceBuild(sourceRoot);
+        updateRoot = await findUpdateRoot(sourceRoot);
+        if (!updateRoot) throw new Error("فشل البناء: لم يتم إنشاء dist/server.cjs.");
       }
 
       await createAutomaticBackup();
+      const runtimeStage = path.join(stagingDir, "runtime");
+      await prepareRuntime(updateRoot, runtimeStage);
       if (fs.existsSync(activeUpdateDir)) {
         const rollbackPath = path.join(rollbackDir, `update-${new Date().toISOString().replace(/[:.]/g, "-")}`);
         await fs.promises.rename(activeUpdateDir, rollbackPath);
       }
-      await fs.promises.rename(updateRoot, activeUpdateDir);
-      if (updateRoot !== stagingDir) await fs.promises.rm(stagingDir, { recursive: true, force: true });
-      res.json({ success: true, message: "تم تجهيز التحديث بأمان. سيتم إعادة تشغيل التطبيق الآن مع الحفاظ على بيانات العميل." });
+      await fs.promises.rename(runtimeStage, activeUpdateDir);
+      await fs.promises.rm(stagingDir, { recursive: true, force: true });
+      res.json({ success: true, message: "تم بناء وتثبيت التحديث بأمان. سيتم إعادة تشغيل التطبيق الآن مع الحفاظ على بيانات العميل." });
       setTimeout(() => process.exit(0), 700);
     } catch (error: any) {
       if (stagingDir) await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
