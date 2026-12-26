@@ -21,6 +21,24 @@ async function startServer() {
   // Initialize SQLite Database
   const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
+  const backupsDir = path.join(dataDir, "backups");
+  fs.mkdirSync(backupsDir, { recursive: true });
+
+  // حفظ نسخة SQLite غير متزامنة كل دقيقة حتى لا تتوقف الواجهة أثناء النسخ.
+  let backupInProgress = false;
+  const createAutomaticBackup = async () => {
+    if (backupInProgress || !fs.existsSync(dbPath)) return;
+    backupInProgress = true;
+    try {
+      await dbRun("PRAGMA wal_checkpoint(TRUNCATE)");
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      await fs.promises.copyFile(dbPath, path.join(backupsDir, `database-${stamp}.sqlite`));
+    } catch (error) {
+      console.error("Automatic backup failed:", error);
+    } finally {
+      backupInProgress = false;
+    }
+  };
 
   // Helper functions for Database Promises
   function dbRun(query: string, params: any[] = []): Promise<any> {
@@ -61,6 +79,9 @@ async function startServer() {
       permissions TEXT
     )
   `);
+
+  await createAutomaticBackup();
+  const backupTimer = setInterval(createAutomaticBackup, 60_000);
 
   await dbRun(`
     CREATE TABLE IF NOT EXISTS suppliers (
@@ -1553,6 +1574,48 @@ async function startServer() {
     }
   });
 
+  // Automatic SQLite snapshots: list, download, and restore by developer password.
+  app.get("/api/developer/snapshots", async (_req, res) => {
+    try {
+      const snapshots = (await fs.promises.readdir(backupsDir))
+        .filter((name) => /^database-.*\.sqlite$/.test(name))
+        .map((name) => ({
+          name,
+          createdAt: fs.statSync(path.join(backupsDir, name)).mtime.toISOString(),
+          size: fs.statSync(path.join(backupsDir, name)).size,
+        }))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      res.json(snapshots);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/developer/snapshots/:name", async (req, res) => {
+    const name = path.basename(req.params.name);
+    if (!/^database-.*\.sqlite$/.test(name)) return res.status(400).json({ error: "اسم النسخة غير صالح." });
+    const filePath = path.join(backupsDir, name);
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: "النسخة غير موجودة." });
+    res.download(filePath, name);
+  });
+
+  app.post("/api/developer/snapshots/restore", async (req, res) => {
+    try {
+      const { name, passwordConfirm } = req.body;
+      if (passwordConfirm !== "yrcode") return res.status(401).json({ error: "كلمة مرور المبرمج غير صحيحة." });
+      const safeName = path.basename(String(name || ""));
+      if (!/^database-.*\.sqlite$/.test(safeName)) return res.status(400).json({ error: "اسم النسخة غير صالح." });
+      const sourcePath = path.join(backupsDir, safeName);
+      if (!fs.existsSync(sourcePath)) return res.status(404).json({ error: "النسخة غير موجودة." });
+      await new Promise<void>((resolve, reject) => db.close((error) => error ? reject(error) : resolve()));
+      await fs.promises.copyFile(sourcePath, dbPath);
+      res.json({ success: true, message: "تمت استعادة النسخة. سيعاد تشغيل محرك البيانات تلقائياً." });
+      setTimeout(() => process.exit(0), 500);
+    } catch (err: any) {
+      res.status(500).json({ error: `فشلت الاستعادة: ${err.message}` });
+    }
+  });
+
   // API - Get All Invoices with flexible filtering
   app.get("/api/invoices", async (req, res) => {
     try {
@@ -2335,28 +2398,3 @@ async function startServer() {
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
-  });
-
-  // Vite development vs production fallback
-  const isDev = process.env.NODE_ENV !== "production" || process.env.YMARKET_DESKTOP === "1" || !process.argv[1] || !process.argv[1].includes("server.cjs");
-  if (isDev) {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
-  }
-
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
-}
-
-startServer().catch((e) => {
-  console.error("FATAL: Failed to start server:", e);
-});
