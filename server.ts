@@ -23,18 +23,51 @@ async function startServer() {
   app.get("/api/license/device", (_req, res) => res.json({ deviceId, message: "أدخل مفتاح الاشتراك الصادر لهذا الجهاز." }));
   app.get("/api/license/status", async (_req, res) => {
     try {
-      if (!fs.existsSync(licenseFile)) return res.json({ active: false, deviceId, error: "License not activated" });
-      const stored = JSON.parse(await fs.promises.readFile(licenseFile, "utf8"));
-      const result = await callLicenseApi({ action: "validate", token: stored.token, deviceId });
-      if (!result.ok) return res.status(403).json({ active: false, deviceId, ...result.data });
-      res.json({ active: true, deviceId, ...result.data });
-    } catch (error: any) { res.status(503).json({ active: false, deviceId, error: `License service unavailable: ${error.message}` }); }
+      const stored = await readEncryptedLicense();
+      if (!stored) return res.json({ active: false, deviceId, error: "License not activated" });
+      if (stored.deviceId !== deviceId) return res.status(403).json({ active: false, deviceId, error: "License is bound to another device" });
+
+      const now = Date.now();
+      const lastObservedAt = Date.parse(stored.lastObservedAt || stored.activatedAt || "");
+      if (Number.isFinite(lastObservedAt) && now + CLOCK_ROLLBACK_TOLERANCE_MS < lastObservedAt) {
+        return res.status(403).json({ active: false, deviceId, error: "System clock moved backwards" });
+      }
+
+      const startsAt = Date.parse(stored.startsAt || "");
+      const expiresAt = Date.parse(stored.expiresAt || "");
+      const graceUntil = Date.parse(stored.graceUntil || stored.expiresAt || "");
+      if (!Number.isFinite(expiresAt) || !Number.isFinite(graceUntil)) {
+        return res.status(403).json({ active: false, deviceId, error: "Stored license data is incomplete" });
+      }
+
+      const active = (!Number.isFinite(startsAt) || now >= startsAt) && now <= graceUntil;
+      if (!active) return res.status(403).json({ active: false, deviceId, expired: now > graceUntil, startsAt: stored.startsAt, expiresAt: stored.expiresAt, graceUntil: stored.graceUntil });
+
+      stored.lastObservedAt = new Date(now).toISOString();
+      await writeEncryptedLicense(stored);
+      return res.json({ active: true, deviceId, offline: true, grace: now > expiresAt, ...stored });
+    } catch (error: any) { return res.status(403).json({ active: false, deviceId, error: `Stored license unavailable: ${error.message}` }); }
   });
   app.post("/api/license/activate", async (req, res) => {
     try {
       const result = await callLicenseApi({ action: "validate", token: req.body?.token, deviceId });
       if (!result.ok || !result.data?.active) return res.status(403).json(result.data);
-      await fs.promises.writeFile(licenseFile, JSON.stringify({ token: req.body.token, activatedAt: new Date().toISOString() }, null, 2));
+      const now = new Date().toISOString();
+      await writeEncryptedLicense({
+        version: 1,
+        token: req.body.token,
+        deviceId,
+        activatedAt: now,
+        lastOnlineCheckAt: now,
+        lastObservedAt: now,
+        startsAt: result.data.startsAt || now,
+        expiresAt: result.data.expiresAt,
+        graceUntil: result.data.graceUntil || result.data.expiresAt,
+        trial: Boolean(result.data.trial),
+        autoRenew: Boolean(result.data.autoRenew),
+        reminderDays: result.data.reminderDays,
+        maxDevices: result.data.maxDevices,
+      });
       res.json({ success: true, ...result.data });
     } catch (error: any) { res.status(503).json({ error: `License service unavailable: ${error.message}` }); }
   });
@@ -49,11 +82,50 @@ async function startServer() {
   const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
   const backupsDir = process.env.YMARKET_BACKUP_DIR || path.join(dataDir, "backups");
-  const licenseFile = path.join(dataDir, "license.json");
+  const licenseFile = path.join(dataDir, "license.dat");
+  const legacyLicenseFile = path.join(dataDir, "license.json");
   const licenseApiUrl = process.env.YMARKET_LICENSE_API_URL || "https://ymarket-pos.vercel.app/api/license";
   fs.mkdirSync(backupsDir, { recursive: true });
 
   const deviceId = crypto.createHash("sha256").update(`${os.hostname()}|${os.platform()}|${os.arch()}|${dataDir}`).digest("hex");
+  const licenseEncryptionKey = crypto.createHash("sha256").update(`YMARKET-OFFLINE-LICENSE|${deviceId}|innocode`).digest();
+  const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
+
+  function encryptLicense(payload: Record<string, unknown>) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", licenseEncryptionKey, iv);
+    const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `YMARKET-LICENSE-V1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+  }
+
+  function decryptLicense(value: string): Record<string, any> {
+    const [version, ivValue, tagValue, encryptedValue] = value.trim().split(".");
+    if (version !== "YMARKET-LICENSE-V1" || !ivValue || !tagValue || !encryptedValue) throw new Error("Invalid license format");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", licenseEncryptionKey, Buffer.from(ivValue, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagValue, "base64url"));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(encryptedValue, "base64url")), decipher.final()]).toString("utf8");
+    return JSON.parse(decrypted);
+  }
+
+  async function writeEncryptedLicense(payload: Record<string, unknown>) {
+    const tempFile = `${licenseFile}.tmp`;
+    await fs.promises.writeFile(tempFile, encryptLicense(payload), "utf8");
+    await fs.promises.rename(tempFile, licenseFile);
+    if (fs.existsSync(legacyLicenseFile)) {
+      await fs.promises.rm(legacyLicenseFile, { force: true });
+    }
+  }
+
+  async function readEncryptedLicense(): Promise<Record<string, any> | null> {
+    if (fs.existsSync(licenseFile)) return decryptLicense(await fs.promises.readFile(licenseFile, "utf8"));
+    if (fs.existsSync(legacyLicenseFile)) {
+      const legacy = JSON.parse(await fs.promises.readFile(legacyLicenseFile, "utf8"));
+      // Legacy files are never accepted for offline access; activation migrates them after a successful online check.
+      throw new Error("Online activation is required to migrate this license");
+    }
+    return null;
+  }
   const callLicenseApi = async (body: Record<string, unknown>) => {
     const response = await fetch(licenseApiUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return { ok: response.ok, data: await response.json() };
