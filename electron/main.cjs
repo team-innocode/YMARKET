@@ -47,8 +47,14 @@ function startLocalServer() {
     stdio: ["ignore", serverLogHandle, serverLogHandle],
   });
   fs.appendFileSync(path.join(logsDir, "server-startup.log"), `\n[${new Date().toISOString()}] تشغيل محرك YMARKET\n`);
-  localServer.on("exit", () => {
-    if (isQuitting || !serverReady) return;
+  localServer.on("exit", (exitCode) => {
+    if (isQuitting) return;
+    if (exitCode !== 42) {
+      serverReady = false;
+      showStartupMessage("توقف محرك YMARKET", "محرك النظام المحلي توقف بسبب خطأ.\nراجع ملف السجل داخل مجلد بيانات التطبيق ثم أعد تشغيل البرنامج.");
+      return;
+    }
+    if (!serverReady) return;
     serverReady = false;
     setTimeout(async () => {
       startLocalServer();
