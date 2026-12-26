@@ -1,6 +1,7 @@
 {
   "name": "react-example",
   "private": true,
+  "main": "electron/main.cjs",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -8,7 +9,8 @@
     "prebuild": "node prebuild.js",
     "build": "npm run prebuild && vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
-    "clean": "rm -rf dist",
+    "clean": "rm -rf dist release",
+    "desktop:build": "npm run build && node scripts/create-icon.cjs && electron-builder --win nsis --x64",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -39,9 +41,37 @@
     "@types/sqlite3": "^3.1.11",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "electron": "^36.3.2",
+    "electron-builder": "^26.0.12",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.3"
+  },
+  "build": {
+    "appId": "com.innocode.ymarket",
+    "productName": "YMARKET",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [{"target": "nsis", "arch": ["x64"]}],
+      "icon": "assets/icon.png",
+      "artifactName": "YMARKET-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "YMARKET"
+    }
   }
 }
