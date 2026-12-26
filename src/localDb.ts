@@ -27,6 +27,9 @@ export interface LocalItem {
   unit: string;
   low_stock_limit: number;
   is_unlimited: number; // 0 or 1
+  category?: string;
+  supplier_id?: number | null;
+  supplier_name?: string | null;
 }
 
 export interface LocalInvoice {
@@ -553,7 +556,7 @@ export const dbMock = {
     return getJson<LocalItem[]>(KEYS.ITEMS, []);
   },
   addItem: (body: any) => {
-    const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, logCreator } = body;
+    const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, supplier_id, supplier_name, logCreator } = body;
     const items = getJson<LocalItem[]>(KEYS.ITEMS, []);
     
     // Check barcode unique
@@ -573,14 +576,17 @@ export const dbMock = {
       unit,
       low_stock_limit: Number(low_stock_limit),
       is_unlimited: is_unlimited ? 1 : 0,
+      category: category || 'عام',
+      supplier_id: supplier_id || null,
+      supplier_name: supplier_name || null,
     };
     items.unshift(newItem);
     setJson(KEYS.ITEMS, items);
-    dbMock.addLog(logCreator || "المدير", "إضافة صنف", `تم إضافة صنف جديد ${name} (باركود: ${barcode})`);
+    dbMock.addLog(logCreator || "المدير", "إضافة صنف", `تم إضافة صنف جديد ${name} (باركود: ${barcode})، المورد: ${supplier_name || "غير محدد"}`);
     return { success: true, id: newId };
   },
   updateItem: (id: number, body: any) => {
-    const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, logCreator } = body;
+    const { barcode, name, purchase_price, retail_price, wholesale_price, quantity, unit, low_stock_limit, is_unlimited, category, supplier_id, supplier_name, logCreator } = body;
     const items = getJson<LocalItem[]>(KEYS.ITEMS, []);
     const idx = items.findIndex(it => it.id === id);
     if (idx === -1) {
@@ -605,6 +611,7 @@ export const dbMock = {
     if (Number(original.purchase_price) !== Number(purchase_price)) changes.push(`الشراء: ${original.purchase_price} -> ${purchase_price}`);
     if (original.retail_price !== Number(retail_price)) changes.push(`القطاعي: ${original.retail_price} -> ${retail_price}`);
     if (original.quantity !== targetQty) changes.push(`الكمية: ${original.quantity} -> ${targetQty}`);
+    if (original.supplier_name !== supplier_name) changes.push(`المورد: "${original.supplier_name || 'غير محدد'}" -> "${supplier_name || 'غير محدد'}"`);
 
     items[idx] = {
       id,
@@ -617,6 +624,9 @@ export const dbMock = {
       unit,
       low_stock_limit: Number(low_stock_limit),
       is_unlimited: is_unlimited ? 1 : 0,
+      category: category || original.category || 'عام',
+      supplier_id: supplier_id !== undefined ? supplier_id : original.supplier_id,
+      supplier_name: supplier_name !== undefined ? supplier_name : original.supplier_name,
     };
     setJson(KEYS.ITEMS, items);
 
@@ -712,13 +722,16 @@ export const dbMock = {
       };
       allInvoiceItems.push(invItemRecord);
 
-      // Stock increase
+      // Stock increase and supplier linkage
       const existingIdx = items.findIndex(it => it.barcode === item.barcode);
       if (existingIdx !== -1) {
         items[existingIdx].quantity += Number(item.quantity);
         items[existingIdx].purchase_price = Number(item.purchase_price);
         items[existingIdx].retail_price = Number(item.retail_price);
         items[existingIdx].wholesale_price = Number(item.wholesale_price);
+        if (supplier_name) {
+          items[existingIdx].supplier_name = supplier_name;
+        }
       } else {
         const itemNewId = items.length > 0 ? Math.max(...items.map(it => it.id)) + 1 : 1;
         items.unshift({
@@ -732,6 +745,7 @@ export const dbMock = {
           unit: item.unit,
           low_stock_limit: 10,
           is_unlimited: 0,
+          supplier_name: supplier_name || null,
         });
       }
     }
