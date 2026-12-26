@@ -357,7 +357,7 @@ async function startServer() {
       await fs.promises.rename(runtimeStage, activeUpdateDir);
       await fs.promises.rm(stagingDir, { recursive: true, force: true });
       res.json({ success: true, message: "تم بناء وتثبيت التحديث بأمان. سيتم إعادة تشغيل التطبيق الآن مع الحفاظ على بيانات العميل." });
-      setTimeout(() => process.exit(0), 700);
+      setTimeout(() => process.exit(42), 700);
     } catch (error: any) {
       if (stagingDir) await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
       res.status(400).json({ error: error.message || "تعذر تثبيت التحديث." });
@@ -1893,7 +1893,7 @@ async function startServer() {
       await new Promise<void>((resolve, reject) => db.close((error) => error ? reject(error) : resolve()));
       await fs.promises.copyFile(sourcePath, dbPath);
       res.json({ success: true, message: "تمت استعادة النسخة. سيعاد تشغيل محرك البيانات تلقائياً." });
-      setTimeout(() => process.exit(0), 500);
+      setTimeout(() => process.exit(42), 500);
     } catch (err: any) {
       res.status(500).json({ error: `فشلت الاستعادة: ${err.message}` });
     }
@@ -2595,7 +2595,7 @@ async function startServer() {
       
       // Note: In a real app we might need to reconnect to sqlite or restart the server.
       // Restarting the process will reload the DB connection.
-      setTimeout(() => process.exit(0), 1000); 
+      setTimeout(() => process.exit(42), 1000); 
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: "فشل استيراد قاعدة البيانات" });
