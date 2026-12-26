@@ -131,14 +131,16 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
     } catch (error) { console.error(error); }
   };
 
-  const manageLicense = async (license: any, action: "update" | "reset_device") => {
+  const manageLicense = async (license: any, action: "update" | "reset_device" | "renew") => {
     const licenseEndpoint = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" ? "/api/license/issue" : "/api/license";
     const payload = action === "reset_device"
       ? { action, developerPassword: "yrcode", licenseId: license.id }
+      : action === "renew"
+        ? { action: "update", developerPassword: "yrcode", licenseId: license.id, days: 30 }
       : { action, developerPassword: "yrcode", licenseId: license.id, status: license.status === "active" ? "suspended" : "active" };
     const response = await fetch(licenseEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await response.json();
-    setLicenseMessage(response.ok ? (action === "reset_device" ? "تمت إعادة تعريف جهاز الترخيص." : "تم تحديث حالة الترخيص.") : (data.error || "تعذر تحديث الترخيص."));
+    setLicenseMessage(response.ok ? (action === "reset_device" ? "تمت إعادة تعريف جهاز الترخيص." : action === "renew" ? "تم تجديد الترخيص لمدة 30 يومًا." : "تم تحديث حالة الترخيص.") : (data.error || "تعذر تحديث الترخيص."));
     fetchLicenseManagement();
   };
 
@@ -466,7 +468,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
             {licenseToken && <textarea value={licenseToken} readOnly rows={3} dir="ltr" className="w-full bg-[#222222] text-[#c3c6bb] border border-[#000000] p-3 font-mono text-[10px]" />}
             <div className="overflow-x-auto border border-[#888888]">
               <table className="w-full text-right text-xs min-w-[850px]"><thead><tr className="bg-[#222222] text-[#c3c6bb]"><th className="p-2">المتجر</th><th className="p-2">الحالة</th><th className="p-2">الجهاز</th><th className="p-2">الانتهاء</th><th className="p-2">الإجراءات</th></tr></thead><tbody>
-                {managedLicenses.map((license) => <tr key={license.id} className="border-b border-[#888888]"><td className="p-2 font-bold">{license.merchant_locations?.name || "-"}<div className="text-[10px] font-mono">{license.merchant_locations?.location_code}</div></td><td className="p-2">{license.status}</td><td className="p-2 font-mono text-[10px]">{license.device_id || "غير مرتبط"}</td><td className="p-2">{new Date(license.expires_at).toLocaleDateString("ar-EG")}</td><td className="p-2 flex gap-2"><button type="button" onClick={() => manageLicense(license, "update")} className="px-2 py-1 bg-[#222222] text-[#c3c6bb] cursor-pointer">{license.status === "active" ? "إيقاف" : "تفعيل"}</button><button type="button" onClick={() => manageLicense(license, "reset_device")} className="px-2 py-1 border border-[#222222] cursor-pointer">إعادة تعريف الجهاز</button></td></tr>)}
+                {managedLicenses.map((license) => <tr key={license.id} className="border-b border-[#888888]"><td className="p-2 font-bold">{license.merchant_locations?.name || "-"}<div className="text-[10px] font-mono">{license.merchant_locations?.location_code}</div></td><td className="p-2">{license.status}</td><td className="p-2 font-mono text-[10px]">{license.device_id || "غير مرتبط"}</td><td className="p-2">{new Date(license.expires_at).toLocaleDateString("ar-EG")}</td><td className="p-2 flex gap-2"><button type="button" onClick={() => manageLicense(license, "update")} className="px-2 py-1 bg-[#222222] text-[#c3c6bb] cursor-pointer">{license.status === "active" ? "إيقاف" : "تفعيل"}</button><button type="button" onClick={() => manageLicense(license, "renew")} className="px-2 py-1 border border-[#222222] cursor-pointer">تجديد 30 يومًا</button><button type="button" onClick={() => manageLicense(license, "reset_device")} className="px-2 py-1 border border-[#222222] cursor-pointer">إعادة تعريف الجهاز</button></td></tr>)}
               </tbody></table>
             </div>
           </div>
