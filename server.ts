@@ -48,7 +48,7 @@ async function startServer() {
   // Initialize SQLite Database
   const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
-  const backupsDir = path.join(dataDir, "backups");
+  const backupsDir = process.env.YMARKET_BACKUP_DIR || path.join(dataDir, "backups");
   const licenseFile = path.join(dataDir, "license.json");
   const licenseApiUrl = process.env.YMARKET_LICENSE_API_URL || "https://ymarket-pos.vercel.app/api/license";
   fs.mkdirSync(backupsDir, { recursive: true });
