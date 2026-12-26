@@ -30,7 +30,7 @@ function startLocalServer() {
   const updateRoot = path.join(dataDir, "updates", "active");
   const runtimeRoot = fs.existsSync(path.join(updateRoot, "dist", "server.cjs")) ? updateRoot : packagedRoot;
   const serverPath = path.join(runtimeRoot, "dist", "server.cjs");
-  const publicDir = path.join(runtimeRoot, "public");
+  const publicDir = path.join(app.getPath("userData"), "public");
   localServer = spawn(process.execPath, [serverPath], {
     env: {
       ...process.env,
