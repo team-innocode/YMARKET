@@ -70,9 +70,11 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh",
+      "shortcutName": "YMARKET | innocode",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "YMARKET"
+      "installerLanguages": ["en"],
+      "displayLanguageSelector": false
     }
   }
 }
