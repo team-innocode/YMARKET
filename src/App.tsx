@@ -19,9 +19,11 @@ import { Menu } from "lucide-react";
 import InvoicesRegister from "./components/InvoicesRegister";
 import LicenseGate from "./components/LicenseGate";
 
+const developerLaunch = new URLSearchParams(window.location.search).get("developer") === "1";
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState(developerLaunch ? "developer" : "dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [licenseActive, setLicenseActive] = useState(true);
@@ -32,7 +34,12 @@ export default function App() {
     const saved = localStorage.getItem("supermarket_user_session");
     if (saved) {
       try {
-        setCurrentUser(JSON.parse(saved));
+        const savedUser = JSON.parse(saved);
+        if (developerLaunch && savedUser.role !== "developer") {
+          localStorage.removeItem("supermarket_user_session");
+        } else {
+          setCurrentUser(savedUser);
+        }
       } catch (err) {
         localStorage.removeItem("supermarket_user_session");
       }
@@ -53,7 +60,9 @@ export default function App() {
     localStorage.setItem("supermarket_user_session", JSON.stringify(user));
     
     // Automatically route users based on primary roles
-    if (user.role === "admin" || user.role === "developer") {
+    if (developerLaunch && user.role === "developer") {
+      setActiveTab("developer");
+    } else if (user.role === "admin" || user.role === "developer") {
       setActiveTab("dashboard");
     } else if (user.role === "cashier" || user.permissions?.includes("sales")) {
       setActiveTab("sales");
