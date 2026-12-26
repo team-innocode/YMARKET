@@ -3,6 +3,7 @@ build/
 dist/
 coverage/
 release/
+builder/
 assets/icon.png
 .DS_Store
 *.log
