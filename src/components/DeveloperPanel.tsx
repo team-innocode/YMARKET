@@ -53,6 +53,9 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
   const [restoreJson, setRestoreJson] = useState("");
   const [backupMessage, setBackupMessage] = useState({ type: "", text: "" });
   const [isRestoring, setIsRestoring] = useState(false);
+  const [snapshots, setSnapshots] = useState<Array<{ name: string; createdAt: string; size: number }>>([]);
+  const [snapshotPass, setSnapshotPass] = useState("");
+  const [selectedSnapshot, setSelectedSnapshot] = useState("");
 
   // User Control State
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -84,9 +87,19 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
     }
   };
 
+  const fetchSnapshots = async () => {
+    try {
+      const res = await fetch("/api/developer/snapshots");
+      if (res.ok) setSnapshots(await res.json());
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   useEffect(() => {
     fetchStats();
     fetchUsers();
+    fetchSnapshots();
   }, []);
 
   // System Reset Handler
@@ -503,6 +516,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
             </button>
           </div>
         </div>
+        </div>
       )}
 
       {/* SUB-TAB 3: DIRECT SQL QUERY RUNNER */}
@@ -591,7 +605,65 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
 
       {/* SUB-TAB 4: BACKUP & RESTORE */}
       {activeSubTab === "backup" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-6">
+          <div className="bg-[#a8b898] border border-[#222222] p-4 text-xs font-bold">
+            يتم إنشاء نسخة SQLite تلقائيًا كل دقيقة في الخلفية دون إيقاف شاشة المبيعات. عدد النسخ الحالية: {snapshots.length}
+          </div>
+          <div className="bg-[#c3c6bb] p-6 border border-[#222222] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black text-[#000000]">النسخ التلقائية بالدقيقة</h2>
+                <p className="text-xs text-[#555555] mt-1">يمكن تنزيل أي لحظة أو استعادتها. الاستعادة تعيد تشغيل محرك البيانات تلقائيًا.</p>
+              </div>
+              <button type="button" onClick={fetchSnapshots} className="h-9 px-4 bg-[#222222] text-[#c3c6bb] text-xs font-bold cursor-pointer">تحديث النسخ</button>
+            </div>
+            <div className="max-h-72 overflow-y-auto border border-[#888888]">
+              {snapshots.length === 0 ? (
+                <p className="p-4 text-xs text-[#555555]">لم تُنشأ نسخة تلقائية بعد.</p>
+              ) : (
+                <div className="divide-y divide-[#888888]">
+                  {snapshots.map((snapshot) => (
+                    <div key={snapshot.name} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#b8bcb2]">
+                      <div className="text-xs font-bold">
+                        <div>{new Date(snapshot.createdAt).toLocaleString("ar-EG")}</div>
+                        <div className="text-[10px] text-[#555555] font-mono">{(snapshot.size / 1024 / 1024).toFixed(2)} MB</div>
+                      </div>
+                      <div className="flex gap-2">
+                        <a href={`/api/developer/snapshots/${encodeURIComponent(snapshot.name)}`} download className="px-3 py-2 bg-[#222222] text-[#c3c6bb] text-[11px] font-bold">تنزيل</a>
+                        <button type="button" onClick={() => setSelectedSnapshot(snapshot.name)} className="px-3 py-2 border border-[#222222] text-[#000000] text-[11px] font-bold cursor-pointer">اختيار للاستعادة</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            {selectedSnapshot && (
+              <form className="border-t border-[#888888] pt-4 space-y-3" onSubmit={async (event) => {
+                event.preventDefault();
+                if (snapshotPass !== "yrcode") {
+                  setBackupMessage({ type: "error", text: "كلمة مرور المبرمج غير صحيحة." });
+                  return;
+                }
+                if (!window.confirm("سيتم استبدال البيانات الحالية بالنسخة المحددة. هل تريد المتابعة؟")) return;
+                const res = await fetch("/api/developer/snapshots/restore", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: selectedSnapshot, passwordConfirm: snapshotPass }),
+                });
+                const data = await res.json();
+                setBackupMessage({ type: res.ok ? "success" : "error", text: data.message || data.error || "تعذر الاستعادة." });
+                if (res.ok) setSnapshotPass("");
+              }}>
+                <p className="text-xs font-bold">النسخة المحددة: <span className="font-mono">{selectedSnapshot}</span></p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input type="password" value={snapshotPass} onChange={(event) => setSnapshotPass(event.target.value)} placeholder="كلمة مرور المبرمج" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" required />
+                  <button type="submit" className="h-9 px-4 bg-[#000000] text-[#ffffff] text-xs font-bold cursor-pointer">استعادة النسخة</button>
+                  <button type="button" onClick={() => setSelectedSnapshot("")} className="h-9 px-4 border border-[#888888] text-xs font-bold cursor-pointer">إلغاء</button>
+                </div>
+              </form>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-[#c3c6bb] p-6 border border-[#222222] space-y-4">
             <h2 className="text-sm font-black text-[#000000]">تصدير وتنزيل قاعدة البيانات</h2>
             <p className="text-xs text-[#555555] font-semibold leading-relaxed">
@@ -660,6 +732,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
               </button>
             </form>
           </div>
+        </div>
         </div>
       )}
 
