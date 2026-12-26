@@ -21,6 +21,10 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: ضبط رقم الإصدار
+        shell: pwsh
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+
       - name: تثبيت الاعتمادات
         run: npm install --no-audit --no-fund
 
