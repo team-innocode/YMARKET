@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,9 +27,18 @@ jobs:
       - name: بناء المثبت
         run: npm run desktop:build
 
-      - name: رفع المثبت
+      - name: رفع المثبت كملف مؤقت
         uses: actions/upload-artifact@v4
         with:
           name: ymarket-windows-x64
           path: release/*.exe
           if-no-files-found: error
+
+      - name: نشر المثبت في الإصدارات
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: إصدار ي ماركت ${{ github.run_number }}
+          files: release/*.exe
+          generate_release_notes: true
+          make_latest: true
