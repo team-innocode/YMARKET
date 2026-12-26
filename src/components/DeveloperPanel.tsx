@@ -56,6 +56,11 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
   const [snapshots, setSnapshots] = useState<Array<{ name: string; createdAt: string; size: number }>>([]);
   const [snapshotPass, setSnapshotPass] = useState("");
   const [selectedSnapshot, setSelectedSnapshot] = useState("");
+  const [licenseDeviceId, setLicenseDeviceId] = useState("");
+  const [licenseDays, setLicenseDays] = useState("30");
+  const [licenseId, setLicenseId] = useState("");
+  const [licenseToken, setLicenseToken] = useState("");
+  const [licenseMessage, setLicenseMessage] = useState("");
 
   // User Control State
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -96,10 +101,24 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
     }
   };
 
+  const issueLicense = async (event: FormEvent) => {
+    event.preventDefault();
+    const expiresAt = Date.now() + Number(licenseDays || 0) * 24 * 60 * 60 * 1000;
+    const response = await fetch("/api/license/issue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ developerPassword: "yrcode", deviceId: licenseDeviceId, licenseId, expiresAt, customerName: "YMARKET" }),
+    });
+    const data = await response.json();
+    setLicenseToken(data.token || "");
+    setLicenseMessage(data.token ? "تم إنشاء مفتاح الاشتراك." : (data.error || "تعذر إنشاء المفتاح."));
+  };
+
   useEffect(() => {
     fetchStats();
     fetchUsers();
     fetchSnapshots();
+    fetch("/api/license/device").then((response) => response.json()).then((data) => setLicenseDeviceId(data.deviceId || "")).catch(() => {});
   }, []);
 
   // System Reset Handler
@@ -395,6 +414,21 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
                 <strong className="text-[#000000]">Port 3000 (External Ingress)</strong>
               </div>
             </div>
+          </div>
+
+          <div className="bg-[#c3c6bb] p-5 border border-[#222222] space-y-4">
+            <div>
+              <h3 className="text-xs font-black text-[#000000]">إدارة اشتراك YMARKET</h3>
+              <p className="text-xs text-[#555555] mt-1">أنشئ مفتاحًا مرتبطًا بمعرّف جهاز العميل وحدد مدة الاشتراك.</p>
+            </div>
+            <form onSubmit={issueLicense} className="grid grid-cols-1 md:grid-cols-4 gap-2">
+              <input value={licenseDeviceId} onChange={(event) => setLicenseDeviceId(event.target.value)} placeholder="معرّف الجهاز" dir="ltr" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-mono md:col-span-2" required />
+              <input value={licenseId} onChange={(event) => setLicenseId(event.target.value)} placeholder="رقم الاشتراك" dir="ltr" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" required />
+              <input type="number" min="1" value={licenseDays} onChange={(event) => setLicenseDays(event.target.value)} placeholder="عدد الأيام" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" required />
+              <button type="submit" className="md:col-span-4 h-10 bg-[#222222] text-[#c3c6bb] text-xs font-black cursor-pointer">إنشاء أو تجديد الاشتراك</button>
+            </form>
+            {licenseMessage && <p className="text-xs font-bold">{licenseMessage}</p>}
+            {licenseToken && <textarea value={licenseToken} readOnly rows={3} dir="ltr" className="w-full bg-[#222222] text-[#c3c6bb] border border-[#000000] p-3 font-mono text-[10px]" />}
           </div>
         </div>
       )}
