@@ -7,7 +7,6 @@ import crypto from "crypto";
 import os from "os";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { createServer as createViteServer } from "vite";
 
 const execFileAsync = promisify(execFile);
 
@@ -2685,6 +2684,7 @@ async function startServer() {
   // Vite development vs production fallback
   const isDev = process.env.NODE_ENV !== "production" && (!process.argv[1] || !process.argv[1].includes("server.cjs"));
   if (isDev) {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
