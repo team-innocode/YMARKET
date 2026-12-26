@@ -35,6 +35,7 @@ function startLocalServer() {
       YMARKET_PUBLIC_DIR: publicDir,
       YMARKET_DIST_DIR: path.join(runtimeRoot, "dist"),
       YMARKET_BACKUP_DIR: getBackupDirectory(),
+      YMARKET_BUILDER_DIR: path.join(process.resourcesPath, "builder"),
     },
     windowsHide: true,
     stdio: "ignore",
