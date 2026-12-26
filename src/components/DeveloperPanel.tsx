@@ -104,7 +104,8 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
   const issueLicense = async (event: FormEvent) => {
     event.preventDefault();
     const expiresAt = Date.now() + Number(licenseDays || 0) * 24 * 60 * 60 * 1000;
-    const response = await fetch("/api/license/issue", {
+    const licenseEndpoint = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" ? "/api/license/issue" : "/api/license";
+    const response = await fetch(licenseEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ developerPassword: "yrcode", deviceId: licenseDeviceId, licenseId, expiresAt, customerName: "YMARKET" }),
