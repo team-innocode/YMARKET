@@ -10,7 +10,7 @@
     "build": "npm run prebuild && vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist release",
-    "desktop:build": "npm run build && node scripts/create-icon.cjs && electron-builder --win nsis --x64",
+    "desktop:build": "npm run build && node scripts/create-icon.cjs && electron-builder --win nsis --x64 --publish never",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
