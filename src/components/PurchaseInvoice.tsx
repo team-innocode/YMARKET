@@ -1,24 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   TrendingDown,
   Plus,
   Trash2,
   FileText,
   Truck,
-  DollarSign,
   Calculator,
-  Percent,
   CheckCircle,
   AlertTriangle,
   X,
-  CreditCard,
-  Barcode,
   Printer,
   RefreshCw,
   Search,
-  Save
+  Save,
+  Download,
+  ExternalLink,
+  Keyboard
 } from "lucide-react";
-import { Supplier, Item, InvoiceItem, UnitType, User } from "../types";
+import { Supplier, Item, UnitType, User } from "../types";
 
 interface PurchaseInvoiceProps {
   currentUser: User | null;
@@ -32,9 +31,12 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
 
   // Print Preview Dialog States
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [showShortcutsPopover, setShowShortcutsPopover] = useState(false);
   const [printData, setPrintData] = useState<any>(null);
   const [isSavingImage, setIsSavingImage] = useState(false);
   const [imageSavedStatus, setImageSavedStatus] = useState("");
+  const [savedImageUrl, setSavedImageUrl] = useState("");
+  const [savedFilename, setSavedFilename] = useState("");
 
   // Suppliers & Products
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -56,13 +58,68 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   // Dynamic values
   const [searchCode, setSearchCode] = useState("");
   const [searchResults, setSearchResults] = useState<Item[]>([]);
-  const [taxRate, setTaxRate] = useState(0); // Optional sales tax for purchases
+  const [taxRate, setTaxRate] = useState(0);
   const [discount, setDiscount] = useState(0);
+  const [discountPercent, setDiscountPercent] = useState<number | string>(0);
   const [paid, setPaid] = useState(0);
 
   // States
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showInvoiceHistory, setShowInvoiceHistory] = useState(false);
+  const [historyInvoices, setHistoryInvoices] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const loadInvoiceHistory = async () => {
+    setHistoryLoading(true);
+    setShowInvoiceHistory(true);
+    try {
+      const res = await fetch("/api/invoices?type=purchases");
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryInvoices(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleReprintInvoice = async (invoiceId: number) => {
+    try {
+      const res = await fetch(`/api/invoices/${invoiceId}`);
+      if (res.ok) {
+        const { invoice, items } = await res.json();
+        setPrintData({
+          invoice_number: invoice.invoice_number,
+          date: invoice.date,
+          supplier_name: invoice.customer_supplier_name,
+          payment_source: invoice.payment_source,
+          subtotal: invoice.subtotal || invoice.total,
+          tax: invoice.tax || 0,
+          discount: invoice.discount || 0,
+          total: invoice.total,
+          paid: invoice.paid || 0,
+          remaining: invoice.remaining || 0,
+          items: items.map((it: any) => ({
+            name: it.name || it.item_name,
+            quantity: it.quantity,
+            unit: it.unit || "",
+            price: it.price || 0,
+            total: it.total || 0
+          })),
+          cashier: invoice.cashier || "الكاشير",
+          marketName: "سوبرماركت المدينة المنورة",
+          marketPhone: ""
+        });
+        setShowInvoiceHistory(false);
+        setShowPrintModal(true);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
   const [success, setSuccess] = useState("");
 
   const units: UnitType[] = ["كرتونة", "قطعة", "دستة", "علبة", "كيلو", "جرام", "متر", "وحدة"];
@@ -72,8 +129,10 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
       const supResponse = await fetch("/api/suppliers");
       const supData = await supResponse.json();
       setSuppliers(supData);
-      if (supData.length > 0) {
-        setSupplierName(supData[0].name);
+      if (Array.isArray(supData) && supData.length > 0) {
+        setSupplierName((prev) => prev || supData[0].name);
+      } else {
+        setSupplierName((prev) => prev || "مورد عام / نقدي");
       }
 
       const itemResponse = await fetch("/api/items");
@@ -84,10 +143,12 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     }
   };
 
+  const searchBarRef = useRef<HTMLInputElement>(null);
+  const handleSubmitRef = useRef<any>(null);
+
   const generateInvoiceProps = () => {
     const formattedDate = new Date().toISOString().split("T")[0];
     setDate(formattedDate);
-    // Random purchase barcode/invoice number
     const randNum = Math.floor(100000 + Math.random() * 900000);
     setInvoiceNumber(`PINV-${randNum}`);
   };
@@ -95,7 +156,57 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   useEffect(() => {
     buildConfigs();
     generateInvoiceProps();
+    if (searchBarRef.current) {
+      searchBarRef.current.focus();
+    }
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key;
+      const lowerKey = key.toLowerCase();
+
+      // Save Invoice: Alt+1 OR Ctrl+Enter OR F1
+      if ((e.altKey && key === "1") || (e.ctrlKey && key === "Enter") || key === "F1") {
+        e.preventDefault();
+        if (handleSubmitRef.current) {
+          handleSubmitRef.current();
+        }
+      } 
+      // Focus Search: Alt+2 OR Alt+B OR F2
+      else if ((e.altKey && (key === "2" || lowerKey === "b")) || key === "F2") {
+        e.preventDefault();
+        if (searchBarRef.current) {
+          searchBarRef.current.focus();
+          searchBarRef.current.select();
+        }
+      } 
+      // Insert Row: Alt+3 OR Alt+N OR F3
+      else if ((e.altKey && (key === "3" || lowerKey === "n")) || key === "F3") {
+        e.preventDefault();
+        addNewItemRow();
+      } 
+      // Clear Items: Alt+7 OR Alt+C OR F10
+      else if ((e.altKey && (key === "7" || lowerKey === "c")) || key === "F10") {
+        e.preventDefault();
+        setItems([]);
+      } 
+      // Escape
+      else if (key === "Escape" || key === "Esc") {
+        if (showPrintModal) {
+          e.preventDefault();
+          setShowPrintModal(false);
+        } else if (searchCode) {
+          e.preventDefault();
+          setSearchCode("");
+          setSearchResults([]);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showPrintModal, searchCode]);
 
   // Handle Search Input Change
   useEffect(() => {
@@ -110,7 +221,6 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
           const data = await response.json();
           setSearchResults(data);
 
-          // If barcode matches exactly, add it instantly to purchase items and clear search
           const exactMatch = data.find((i: Item) => i.barcode === searchCode);
           if (exactMatch) {
             addExistingProductToInvoice(exactMatch);
@@ -128,28 +238,32 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   }, [searchCode]);
 
   const addExistingProductToInvoice = (found: Item) => {
+    setError("");
+    if (!supplierName) {
+      setSupplierName("مورد عام / نقدي");
+    }
     const existingIdx = items.findIndex((it) => it.barcode === found.barcode);
     if (existingIdx > -1) {
       const updated = [...items];
-      updated[existingIdx].quantity += 1;
-      updated[existingIdx].total = updated[existingIdx].quantity * updated[existingIdx].purchase_price;
+      const currentQty = Number(updated[existingIdx].quantity) || 0;
+      updated[existingIdx].quantity = currentQty + 1;
+      updated[existingIdx].total = updated[existingIdx].quantity * (Number(updated[existingIdx].purchase_price) || 0);
       setItems(updated);
     } else {
       const newItem: PurchaseItemInput = {
         barcode: found.barcode,
         name: found.name,
         quantity: 1,
-        unit: found.unit,
-        purchase_price: found.purchase_price,
-        retail_price: found.retail_price,
-        wholesale_price: found.wholesale_price,
-        total: found.purchase_price
+        unit: found.unit || "قطعة",
+        purchase_price: found.purchase_price !== undefined ? found.purchase_price : 0,
+        retail_price: found.retail_price !== undefined ? found.retail_price : 0,
+        wholesale_price: found.wholesale_price !== undefined ? found.wholesale_price : 0,
+        total: found.purchase_price || 0
       };
       setItems([...items, newItem]);
     }
   };
 
-  // When a supplier is added or edited elsewhere, reload configs
   const handleReloadStock = async () => {
     const itemResponse = await fetch("/api/items");
     const itemData = await itemResponse.json();
@@ -167,22 +281,20 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     if (!searchCode) return;
     setError("");
 
-    // Find in current stock DB list
     const found = dbItems.find((p) => p.barcode === searchCode);
     if (found) {
       addExistingProductToInvoice(found);
       setSearchCode("");
       setSearchResults([]);
     } else {
-      // Prompt user to add a brand new item with this barcode
       const newItem: PurchaseItemInput = {
         barcode: searchCode,
-        name: "صنف جديد غير مصنف علمياً",
+        name: "",
         quantity: 1,
         unit: "قطعة",
-        purchase_price: 0,
-        retail_price: 0,
-        wholesale_price: 0,
+        purchase_price: "" as any,
+        retail_price: "" as any,
+        wholesale_price: "" as any,
         total: 0
       };
       setItems([...items, newItem]);
@@ -192,14 +304,15 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   };
 
   const addNewItemRow = () => {
+    setError("");
     const newItem: PurchaseItemInput = {
-      barcode: `622-${Math.floor(100000 + Math.random() * 900000)}`,
+      barcode: "",
       name: "",
       quantity: 1,
       unit: "قطعة",
-      purchase_price: 0,
-      retail_price: 0,
-      wholesale_price: 0,
+      purchase_price: "" as any,
+      retail_price: "" as any,
+      wholesale_price: "" as any,
       total: 0
     };
     setItems([...items, newItem]);
@@ -207,22 +320,33 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
 
   const updateRowField = (idx: number, field: keyof PurchaseItemInput, val: any) => {
     const updated = [...items];
-    const item = updated[idx];
+    const item = { ...updated[idx] };
 
-    if (field === "barcode") item.barcode = val;
+    if (field === "barcode") {
+      item.barcode = val;
+      const found = dbItems.find(p => p.barcode === val);
+      if (found) {
+        item.name = found.name;
+        item.unit = found.unit || "قطعة";
+        item.purchase_price = found.purchase_price !== undefined ? found.purchase_price : 0;
+        item.retail_price = found.retail_price !== undefined ? found.retail_price : 0;
+        item.wholesale_price = found.wholesale_price !== undefined ? found.wholesale_price : 0;
+        item.total = (Number(item.quantity) || 1) * (Number(found.purchase_price) || 0);
+        setError("");
+      }
+    }
     else if (field === "name") item.name = val;
     else if (field === "unit") item.unit = val;
     else if (field === "quantity") {
-      const valNum = Number(val) || 0;
-      item.quantity = valNum;
-      item.total = valNum * item.purchase_price;
+      item.quantity = val === "" ? ("" as any) : (Number(val) || 0);
+      item.total = (Number(item.quantity) || 0) * (Number(item.purchase_price) || 0);
     } else if (field === "purchase_price") {
-      const valNum = Number(val) || 0;
-      item.purchase_price = valNum;
-      item.total = item.quantity * valNum;
-    } else if (field === "retail_price") item.retail_price = Number(val) || 0;
-    else if (field === "wholesale_price") item.wholesale_price = Number(val) || 0;
+      item.purchase_price = val === "" ? ("" as any) : (Number(val) || 0);
+      item.total = (Number(item.quantity) || 0) * (Number(item.purchase_price) || 0);
+    } else if (field === "retail_price") item.retail_price = val === "" ? ("" as any) : (Number(val) || 0);
+    else if (field === "wholesale_price") item.wholesale_price = val === "" ? ("" as any) : (Number(val) || 0);
 
+    updated[idx] = item;
     setItems(updated);
   };
 
@@ -230,13 +354,49 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     setItems(items.filter((_, i) => i !== idx));
   };
 
-  // Math
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
   const taxAmount = (subtotal * taxRate) / 100;
-  const total = subtotal + taxAmount - discount;
-  const remaining = Math.max(0, total - paid);
+  const total = Math.max(0, subtotal + taxAmount - discount);
+  const remaining = total - paid > 0 ? total - paid : 0;
 
-  // Auto equal paid amount on change
+  // Handle synchronized discount % and amount changes
+  const handleDiscountAmountChange = (valStr: string) => {
+    if (valStr === "") {
+      setDiscount(0);
+      setDiscountPercent("");
+      return;
+    }
+    const val = parseFloat(valStr) || 0;
+    setDiscount(val);
+    if (subtotal > 0) {
+      setDiscountPercent(Number(((val / subtotal) * 100).toFixed(2)));
+    } else {
+      setDiscountPercent(0);
+    }
+  };
+
+  const handleDiscountPercentChange = (valStr: string) => {
+    if (valStr === "") {
+      setDiscountPercent("");
+      setDiscount(0);
+      return;
+    }
+    const pct = parseFloat(valStr) || 0;
+    setDiscountPercent(pct);
+    const val = Number(((subtotal * pct) / 100).toFixed(2));
+    setDiscount(val);
+  };
+
+  // Re-sync discount amount if subtotal changes and percentage is set
+  useEffect(() => {
+    if (discountPercent !== "" && Number(discountPercent) > 0) {
+      const val = Number(((subtotal * Number(discountPercent)) / 100).toFixed(2));
+      setDiscount(val);
+    } else if (discount > 0 && subtotal > 0) {
+      setDiscountPercent(Number(((discount / subtotal) * 100).toFixed(2)));
+    }
+  }, [subtotal]);
+
   useEffect(() => {
     setPaid(total);
   }, [total]);
@@ -245,26 +405,40 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     const node = document.getElementById("thermal-receipt-printable-area");
     if (!node) return;
     setIsSavingImage(true);
-    setImageSavedStatus("جاري طباعة وحفظ صورة الفاتورة...");
+    setImageSavedStatus("جاري تحويل وحفظ صورة الفاتورة في المجلد...");
     try {
       const { toPng } = await import("html-to-image");
+      const width = node.offsetWidth || 302;
+      const height = node.scrollHeight || node.offsetHeight;
+
       const dataUrl = await toPng(node, {
         backgroundColor: "#ffffff",
+        quality: 1.0,
+        pixelRatio: 2,
+        cacheBust: true,
+        width: width,
+        height: height,
         style: {
-          transform: "scale(1)",
-          transformOrigin: "top right"
+          transform: "none",
+          margin: "0",
+          width: "302px",
+          minWidth: "302px",
+          maxWidth: "302px",
+          boxSizing: "border-box"
         }
       });
 
-      const res = await fetch("/api/invoices/save-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl })
-      });
-      if (res.ok) {
-        setImageSavedStatus("تم توليد وحفظ صورة الفاتورة (80mm) بنجاح.");
+      const link = document.createElement("a");
+link.download = "فاتورة_" + (invoiceNumber || "بدون_رقم") + ".png";
+link.href = dataUrl;
+link.click();
+const data = { success: true, url: dataUrl, filename: link.download };
+if (true) {
+        setSavedImageUrl(data.url);
+        setSavedFilename(data.filename);
+        setImageSavedStatus(`تم حفظ صورة الفاتورة بنجاح بالاسم الثابت (${data.filename}).`);
       } else {
-        throw new Error("فشل الرد التوريدي من الخادم.");
+        throw new Error((data as any).error || "فشل الرد التوريدي من الخادم.");
       }
     } catch (err: any) {
       console.error("Image saving failure", err);
@@ -274,17 +448,9 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     }
   };
 
-  useEffect(() => {
-    if (showPrintModal && printData) {
-      const t = setTimeout(() => {
-        saveReceiptAsImage();
-      }, 700);
-      return () => clearTimeout(t);
-    }
-  }, [showPrintModal]);
 
-  const handleManualPrint = () => {
-    window.print();
+  const handleManualPrint = async () => {
+    await saveReceiptAsImage();
   };
 
   const handleSubmit = async () => {
@@ -292,8 +458,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     setSuccess("");
 
     if (!supplierName) {
-      setError("الرجاء اختيار اسم المورد المسجل أولاً لإتمام الحفظ.");
-      return;
+      setSupplierName("مورد عام / نقدي");
     }
 
     if (items.length === 0) {
@@ -301,17 +466,18 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
       return;
     }
 
-    // Check complete fields
-    const invalid = items.some((item) => !item.name || !item.barcode || item.purchase_price <= 0);
+    const invalid = items.some((item) => !item.name || !item.barcode || Number(item.purchase_price) < 0 || Number(item.quantity) <= 0);
     if (invalid) {
-      setError("يرجى التأكد من ملء الحقول بالكامل (اسم الصنف، الباركود، وسعر الشراء أكبر من صفر) لكل الأسطر.");
+      setError("يرجى التأكد من ملء الحقول بالكامل (اسم الصنف، الباركود، والكمية أكبر من صفر وسعر الشراء صالح) لكل الأسطر.");
       return;
     }
+
+    const effectiveSupplier = supplierName || "مورد عام / نقدي";
 
     const payload = {
       invoice_number: invoiceNumber,
       date,
-      supplier_name: supplierName,
+      supplier_name: effectiveSupplier,
       payment_source: paymentSource,
       subtotal,
       tax: taxAmount,
@@ -343,7 +509,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
           hour12: true
         }).format(new Date());
 
-        const savedMarketName = localStorage.getItem("supermarket_market_name") || "سوبرماركت المدينة المضيئة";
+        const savedMarketName = localStorage.getItem("supermarket_market_name") || "سوبرماركت المدينة المنورة";
         const savedMarketPhone = localStorage.getItem("supermarket_market_phone") || "01099887766";
 
         setPrintData({
@@ -382,137 +548,196 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
     }
   };
 
+  handleSubmitRef.current = handleSubmit;
+
   return (
-    <div className="flex-1 p-4 lg:p-6 overflow-y-auto space-y-4 font-sans select-none scrollbar-none bg-slate-50 relative h-full" id="purchase-invoice-view" style={{ direction: "rtl" }}>
+    <div className="w-full space-y-6 select-none font-sans" id="purchase-invoice-view" style={{ direction: "rtl" }}>
+      
+
       
       {success && (
-        <div className="bg-slate-900 border-r-4 border-slate-700 p-4 rounded-2xl text-white text-sm flex items-center gap-3 shadow-md border border-slate-800 animate-fade-in" id="purchase-success">
-          <CheckCircle size={20} className="shrink-0 text-green-400" />
-          <p className="font-bold text-right leading-relaxed">{success}</p>
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="purchase-success">
+          <CheckCircle size={16} strokeWidth={1.5} className="shrink-0 text-[#000000]" />
+          <p className="text-right">{success}</p>
         </div>
       )}
 
       {error && (
-        <div className="bg-red-50 border-r-4 border-[#b07070] p-4 rounded-2xl text-[#b07070] text-sm flex items-center gap-3 shadow-sm animate-fade-in" id="purchase-error">
-          <AlertTriangle size={20} className="shrink-0" />
-          <p className="font-bold text-right leading-relaxed">{error}</p>
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="purchase-error">
+          <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 text-[#222222]" />
+          <p className="text-right">{error}</p>
         </div>
       )}
 
-      {/* Main Form Fields Panel */}
-      <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm transition-all hover:shadow-md" id="purchase-meta-inputs">
-         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 pb-4 border-b border-gray-50">
-            <div className="flex items-center gap-3 text-right">
-              <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md">
-                 <TrendingDown size={20} strokeWidth={2.5} />
-              </div>
-              <div>
-                <h2 className="text-base font-black text-slate-900 tracking-tight block">فاتورة توريد ومشتريات</h2>
-                <p className="text-[10px] sm:text-xs text-slate-500 font-semibold mt-0.5">تسجيل الأصناف الواردة، تحديث الأسعار ورصيد المخزون.</p>
-              </div>
-            </div>
-            
+      {/* Main Header & Form Panel */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] space-y-4" id="purchase-meta-inputs">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-x-4 gap-y-2 pb-3 border-b border-[#888888]">
+          <div className="text-right">
+            <h2 className="text-xl font-extrabold text-[#000000] flex items-center gap-2">
+              <TrendingDown size={20} strokeWidth={1.5} />
+              <span>تسجيل فاتورة توريد ومشتريات جديدة</span>
+            </h2>
+            <p className="text-xs text-[#555555] font-semibold mt-1">إدخال بضائع للمستودع وتحديث الرصيد والتكلفة الموردة</p>
+          </div>
+          <div className="flex items-center gap-2">
             <button
-              id="btn-reload-items-spec"
-              onClick={handleReloadStock}
-              className="relative z-10 flex items-center gap-2 text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 py-2 px-4 rounded-xl hover:bg-slate-100 transition-all cursor-pointer shadow-sm group w-full sm:w-auto justify-center"
+              type="button"
+              onClick={loadInvoiceHistory}
+              className="h-9 px-3 flex items-center justify-center gap-1.5 bg-[#b8bcb2] hover:bg-[#888888] text-[#000000] font-bold text-xs border border-[#888888] transition-colors cursor-pointer"
             >
-              <RefreshCw size={14} className="group-hover:rotate-180 transition-transform duration-500 text-slate-400" />
-              <span>تحديث وحفظ الأصناف</span>
+              <Search size={14} />
+              <span>سجل الفواتير</span>
             </button>
-         </div>
+            {/* Shortcuts Popover Trigger */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowShortcutsPopover(!showShortcutsPopover)}
+                className="h-9 px-3 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] hover:text-[#ffffff] border border-[#555555] font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="عرض اختصارات المفاتيح"
+              >
+                <Keyboard size={15} strokeWidth={1.5} />
+                <span>اختصارات المفاتيح</span>
+              </button>
 
-         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* Invoice Number */}
-
-            <div className="space-y-1.5 focus-within:text-slate-900 group">
-              <label className="block text-[11px] font-black text-slate-500 group-focus-within:text-slate-900 transition-colors">رقم الفاتورة الواردة</label>
-              <div className="relative">
-                <input
-                  id="purchase-invoice-num"
-                  type="text"
-                  required
-                  value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-right text-sm text-slate-900 font-mono font-bold focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900/30 transition-all shadow-sm"
-                />
-              </div>
-            </div>
-
-            {/* Invoice Date */}
-            <div className="space-y-1.5 focus-within:text-slate-900 group">
-              <label className="block text-[11px] font-black text-slate-500 group-focus-within:text-slate-900 transition-colors">تاريخ التوريد</label>
-              <input
-                id="purchase-invoice-date"
-                type="date"
-                required
-                disabled={currentUser?.role !== "admin"}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-right text-sm text-slate-900 font-bold focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900/30 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              />
-              {currentUser?.role !== "admin" && (
-                <span className="text-[10px] text-slate-400 font-bold mt-1 block">يتطلب صلاحية استثنائية للتعديل</span>
-              )}
-            </div>
-
-            {/* Supplier Selector */}
-            <div className="space-y-1.5 focus-within:text-slate-900 group">
-              <label className="block text-[11px] font-black text-slate-500 group-focus-within:text-slate-900 transition-colors">تحديد المورد</label>
-              {suppliers.length > 0 ? (
-                <select
-                  id="purchase-invoice-supplier"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-right text-sm font-bold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900/30 transition-all shadow-sm cursor-pointer"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.name}>{s.name}</option>
-                  ))}
-                </select>
-              ) : (
-                <div className="text-[11px] text-[#b07070] py-2 px-3 bg-red-50 rounded-xl font-bold border border-red-100 flex items-center gap-1">
-                  <AlertTriangle size={12} />
-                  لم بتم تسجيل موردين
+              {showShortcutsPopover && (
+                <div className="absolute left-0 mt-2 w-64 bg-[#222222] text-[#ffffff] border border-[#000000] p-3 shadow-2xl z-50 text-xs">
+                  <div className="flex justify-between items-center pb-2 mb-2 border-b border-[#444444]">
+                    <span className="font-extrabold flex items-center gap-1.5 text-xs text-[#c3c6bb]">
+                      <Keyboard size={14} /> دليل اختصارات المفاتيح
+                    </span>
+                    <button 
+                      type="button"
+                      onClick={() => setShowShortcutsPopover(false)}
+                      className="text-[#888888] hover:text-[#ffffff] p-0.5 cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="space-y-2 text-[11px] font-semibold">
+                    <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                      <span className="text-[#dddddd]">حفظ الفاتورة</span>
+                      <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Ctrl + Enter</span>
+                    </div>
+                    <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                      <span className="text-[#dddddd]">التركيز على البحث</span>
+                      <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 2 / F2</span>
+                    </div>
+                    <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                      <span className="text-[#dddddd]">إدراج صنف جديد</span>
+                      <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 3 / F3</span>
+                    </div>
+                    <div className="flex justify-between items-center pb-1 border-b border-[#333333]">
+                      <span className="text-[#dddddd]">إفراغ الأصناف</span>
+                      <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">Alt + 7</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[#dddddd]">إلغاء / إغلاق النافذة</span>
+                      <span className="bg-[#444444] text-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] border border-[#555555]">ESC</span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Payment Source funds */}
-            <div className="space-y-1.5 focus-within:text-slate-900 group">
-              <label className="block text-[11px] font-black text-slate-500 group-focus-within:text-slate-900 transition-colors">مصدر تمويل الصفقة</label>
+            <button
+              id="btn-reload-items-spec"
+              onClick={handleReloadStock}
+              className="h-9 px-4 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] font-bold text-xs text-[#000000] transition-colors flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw size={16} strokeWidth={1.5} />
+              <span>تحديث قوام الأصناف</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 12-COLUMN GRID FORM */}
+        <div className="grid grid-cols-12 gap-x-4 gap-y-2 text-xs font-bold">
+          <div className="col-span-12 sm:col-span-6 lg:col-span-3 space-y-1">
+            <label className="block text-[#000000]">رقم الفاتورة الواردة</label>
+            <input
+              id="purchase-invoice-num"
+              type="text"
+              required
+              value={invoiceNumber}
+              onChange={(e) => setInvoiceNumber(e.target.value)}
+              className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+            />
+          </div>
+
+          <div className="col-span-12 sm:col-span-6 lg:col-span-3 space-y-1">
+            <label className="block text-[#000000]">تاريخ التوريد</label>
+            <input
+              id="purchase-invoice-date"
+              type="date"
+              required
+              disabled={!(currentUser?.role === "admin" || currentUser?.permissions?.includes("edit_invoice"))}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] disabled:opacity-50"
+            />
+          </div>
+
+          <div className="col-span-12 sm:col-span-6 lg:col-span-3 space-y-1">
+            <label className="block text-[#000000]">جهة المورد</label>
+            {suppliers.length > 0 ? (
               <select
-                id="purchase-payment-source"
-                value={paymentSource}
-                onChange={(e: any) => setPaymentSource(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-right text-sm font-bold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900/30 transition-all shadow-sm cursor-pointer"
+                id="purchase-invoice-supplier"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] cursor-pointer"
               >
-                <option value="main_safe">الخزنة المركزية / حساب الشركة</option>
-                <option value="cash_register">درج الكاشير / مبيعات اليوم</option>
+                <option value="مورد عام / نقدي">مورد عام / نقدي</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.name}>{s.name}</option>
+                ))}
               </select>
-            </div>
-         </div>
+            ) : (
+              <input
+                id="purchase-invoice-supplier"
+                type="text"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                placeholder="اسم المورد..."
+                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+              />
+            )}
+          </div>
+
+          <div className="col-span-12 sm:col-span-6 lg:col-span-3 space-y-1">
+            <label className="block text-[#000000]">مصدر الخصم المالي</label>
+            <select
+              id="purchase-payment-source"
+              value={paymentSource}
+              onChange={(e: any) => setPaymentSource(e.target.value)}
+              className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] cursor-pointer"
+            >
+              <option value="main_safe">الخزنة الرئيسية</option>
+              <option value="cash_register">درج الكاشير</option>
+            </select>
+          </div>
+        </div>
       </div>
 
-      {/* Row add toolkit */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm" id="purchase-row-insert-tool">
-        <div className="w-full md:flex-1 md:max-w-md relative group">
-          <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-slate-900 transition-colors">
-            <Search size={18} />
+      {/* Row Insert Bar */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-center gap-4" id="purchase-row-insert-tool">
+        <div className="flex-1 w-full relative">
+          <div className="flex items-center gap-2 bg-[#b8bcb2] border border-[#888888] px-3 h-9">
+            <Search size={16} strokeWidth={1.5} className="text-[#222222]" />
+            <input
+              id="purchase-barcode-search"
+              ref={searchBarRef}
+              type="text"
+              value={searchCode}
+              onChange={(e) => setSearchCode(e.target.value)}
+              onKeyDown={handleBarcodeSearchKeyPress}
+              placeholder="ابحث برمز الباركود أو اسم الصنف لإدراجه بالفاتورة..."
+              className="w-full bg-transparent text-right text-xs font-bold text-[#000000] placeholder:text-[#555555] focus:outline-none"
+            />
           </div>
-          <input
-            id="purchase-barcode-search"
-            type="text"
-            value={searchCode}
-            onChange={(e) => setSearchCode(e.target.value)}
-            onKeyDown={handleBarcodeSearchKeyPress}
-            placeholder="ابحث بباركود أو اسم صنف مسجل لتجده آلياً..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pr-12 pl-4 text-right text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900/30 transition-all shadow-sm"
-          />
           
-          {/* Dynamic autocomplete menu overlay */}
           {searchResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 bg-white rounded-2xl border border-slate-200 shadow-xl mt-2 overflow-hidden z-20 max-h-64 overflow-y-auto w-full divide-y divide-slate-100">
+            <div className="absolute top-full left-0 right-0 bg-[#c3c6bb] border border-[#222222] mt-1 z-20 max-h-64 overflow-y-auto divide-y divide-[#888888]/40">
               {searchResults.map((prod) => (
                 <div
                   key={prod.id}
@@ -521,16 +746,15 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
                     setSearchCode("");
                     setSearchResults([]);
                   }}
-                  className="flex justify-between items-center p-3.5 hover:bg-slate-50 cursor-pointer text-right group/item transition-colors"
-                  style={{ direction: "rtl" }}
+                  className="flex justify-between items-center p-2.5 hover:bg-[#b8bcb2] cursor-pointer text-right transition-colors"
                 >
                   <div>
-                    <p className="text-sm font-bold text-slate-900 group-hover/item:text-black">{prod.name}</p>
-                    <p className="text-[11px] text-slate-500 font-semibold font-mono mt-0.5">{prod.barcode}</p>
+                    <p className="text-xs font-bold text-[#000000]">{prod.name}</p>
+                    <p className="text-xs text-[#555555] font-mono">{prod.barcode}</p>
                   </div>
-                  <div className="text-left flex flex-col items-end">
-                    <span className="font-extrabold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">{prod.purchase_price.toFixed(2)} ج.م</span>
-                    <span className="text-slate-500 font-bold text-[10px] mt-1">الرصيد: {prod.quantity} {prod.unit}</span>
+                  <div className="text-left font-bold text-xs text-[#000000]">
+                    <p>{(prod.purchase_price || 0).toFixed(2)} ج.م</p>
+                    <p className="text-xs text-[#555555] font-normal">المخزون: {prod.quantity} {prod.unit}</p>
                   </div>
                 </div>
               ))}
@@ -542,242 +766,222 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
           id="btn-add-purchase-row"
           type="button"
           onClick={addNewItemRow}
-          className="w-full md:w-auto flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 px-6 rounded-2xl text-sm transition-all cursor-pointer shadow-md active:scale-95"
+          className="h-9 px-4 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 cursor-pointer w-full sm:w-auto shrink-0"
         >
-          <Plus size={18} strokeWidth={2.5} />
-          <span>إدراج سطر جديد</span>
+          <Plus size={16} strokeWidth={1.5} />
+          <span>إدراج صنف جديد</span>
         </button>
       </div>
 
-      {/* Detailed purchase sheet table */}
-      <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm overflow-hidden flex-1 flex flex-col min-h-[300px]" id="purchase-sheet-table">
+      {/* Items Table */}
+      <div className="bg-[#c3c6bb] border border-[#222222] overflow-x-auto" id="purchase-sheet-table">
         {items.length > 0 ? (
-          <div className="overflow-x-auto flex-1 custom-scrollbar">
-            <table className="w-full text-right min-w-[900px] border-collapse relative">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-slate-50 border-b-2 border-slate-100 text-slate-500 text-[11px] font-black uppercase tracking-wider backdrop-blur-sm">
-                  <th className="py-4 px-4 w-14 text-center">حذف</th>
-                  <th className="py-4 px-4 w-36">تعريف الباركود</th>
-                  <th className="py-4 px-4">اسم الصنف الوارد</th>
-                  <th className="py-4 px-3 text-center w-28">الكمية الواردة</th>
-                  <th className="py-4 px-3 w-32 text-center">التعبئة/الوحدة</th>
-                  <th className="py-4 px-3 text-center w-32">سعر الإستلام</th>
-                  <th className="py-4 px-3 text-center w-28">البيع قطاعي</th>
-                  <th className="py-4 px-3 text-center w-28">البيع جملة</th>
-                  <th className="py-4 px-5 text-left w-36 text-slate-900 text-[12px] bg-slate-100">الإجمالي</th>
+          <table className="w-full text-right text-xs min-w-[1100px] border-collapse">
+            <thead>
+              <tr className="bg-[#222222] text-[#c3c6bb] font-bold h-10">
+                <th className="py-3 px-4 text-center whitespace-nowrap w-12">#</th>
+                <th className="py-3 px-4 min-w-[150px] whitespace-nowrap">الباركود</th>
+                <th className="py-3 px-4 min-w-[220px]">اسم الصنف</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap w-28">الكمية</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap w-28">الوحدة</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap w-28">سعر الشراء</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap w-28">القطاعي</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap w-28">الجملة</th>
+                <th className="py-3 px-4 text-left whitespace-nowrap w-32">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#888888]/40 text-[#000000] font-bold">
+              {items.map((it, idx) => (
+                <tr key={idx} className="hover:bg-[#b8bcb2] transition-colors">
+                  <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <button
+                      id={`btn-remove-purchase-row-${idx}`}
+                      type="button"
+                      onClick={() => removeRow(idx)}
+                      className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] cursor-pointer mx-auto transition-colors"
+                      title="حذف السطر"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} />
+                    </button>
+                  </td>
+
+                  <td className="py-3 px-4 min-w-[150px]">
+                    <input
+                      type="text"
+                      required
+                      value={it.barcode}
+                      onChange={(e) => updateRowField(idx, "barcode", e.target.value)}
+                      className="w-full h-8 bg-[#b8bcb2] border border-[#888888] px-2.5 text-right font-mono text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 min-w-[220px]">
+                    <input
+                      type="text"
+                      required
+                      value={it.name}
+                      onChange={(e) => updateRowField(idx, "name", e.target.value)}
+                      placeholder="اسم الصنف..."
+                      className="w-full h-8 bg-[#b8bcb2] border border-[#888888] text-[#000000] px-2.5 text-right text-xs font-bold focus:outline-none focus:border-[#222222]"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 text-center">
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={it.quantity}
+                      onChange={(e) => updateRowField(idx, "quantity", e.target.value)}
+                      className="w-22 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] mx-auto font-mono"
+                      min="0.001"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 text-center">
+                    <select
+                      value={it.unit}
+                      onChange={(e) => updateRowField(idx, "unit", e.target.value)}
+                      className="w-24 h-8 border border-[#888888] bg-[#b8bcb2] text-right px-2 font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] cursor-pointer mx-auto"
+                    >
+                      {units.map((u) => (
+                        <option key={u} value={u}>{u}</option>
+                      ))}
+                    </select>
+                  </td>
+
+                  <td className="py-3 px-4 text-center">
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={it.purchase_price}
+                      onChange={(e) => updateRowField(idx, "purchase_price", e.target.value)}
+                      className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] mx-auto font-mono"
+                      min="0"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 text-center">
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={it.retail_price}
+                      onChange={(e) => updateRowField(idx, "retail_price", e.target.value)}
+                      className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] mx-auto font-mono"
+                      min="0"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 text-center">
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={it.wholesale_price}
+                      onChange={(e) => updateRowField(idx, "wholesale_price", e.target.value)}
+                      className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] mx-auto font-mono"
+                      min="0"
+                    />
+                  </td>
+
+                  <td className="py-3 px-4 text-left font-black font-mono text-sm text-[#000000] whitespace-nowrap">
+                    {(it.total || 0).toFixed(2)} ج.م
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-800">
-                {items.map((it, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/50 transition-colors group">
-                    <td className="py-2.5 px-4 text-center">
-                      <button
-                        id={`btn-remove-purchase-row-${idx}`}
-                        type="button"
-                        onClick={() => removeRow(idx)}
-                        className="w-8 h-8 flex items-center justify-center bg-white hover:bg-slate-100 text-slate-400 hover:text-[#b07070] border border-slate-200 rounded-xl transition-all cursor-pointer mx-auto shadow-sm"
-                        title="حذف السطر"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-
-                    {/* Barcode input */}
-                    <td className="py-2.5 px-4 relative">
-                      <input
-                        type="text"
-                        required
-                        value={it.barcode}
-                        onChange={(e) => updateRowField(idx, "barcode", e.target.value)}
-                        className="w-full bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-400 rounded-xl p-2 focus:outline-none focus:bg-white text-right font-mono font-bold text-[13px] transition-colors"
-                      />
-                    </td>
-
-                    {/* Product Name input */}
-                    <td className="py-2.5 px-4 relative">
-                      <input
-                        type="text"
-                        required
-                        value={it.name}
-                        onChange={(e) => updateRowField(idx, "name", e.target.value)}
-                        placeholder="أدخل الاسم لرفوف المتجر"
-                        className="w-full bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-400 rounded-xl p-2 focus:outline-none focus:bg-white font-bold text-sm transition-colors"
-                      />
-                    </td>
-
-                    {/* Quantity field */}
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="number"
-                        required
-                        value={it.quantity}
-                        onChange={(e) => updateRowField(idx, "quantity", e.target.value)}
-                        className="w-full max-w-[80px] bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-xl p-2 text-center font-extrabold text-slate-900 mx-auto transition-colors"
-                        min="1"
-                      />
-                    </td>
-
-                    {/* Unit Selector */}
-                    <td className="py-2.5 px-3 text-center relative">
-                      <select
-                        value={it.unit}
-                        onChange={(e) => updateRowField(idx, "unit", e.target.value)}
-                        className="w-full max-w-[100px] bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl p-2 text-right font-bold text-xs mx-auto focus:outline-none focus:border-slate-400 transition-colors cursor-pointer appearance-none"
-                        style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: `left 0.5rem center`, backgroundRepeat: `no-repeat`, backgroundSize: `1.5em 1.5em`, paddingLeft: `2.5rem` }}
-                      >
-                        {units.map((u) => (
-                          <option key={u} value={u}>{u}</option>
-                        ))}
-                      </select>
-                    </td>
-
-                    {/* Raw Purchase cost price */}
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        value={it.purchase_price}
-                        onChange={(e) => updateRowField(idx, "purchase_price", e.target.value)}
-                        className="w-full max-w-[90px] bg-slate-50 focus:bg-white border border-slate-200 rounded-xl p-2 text-center font-black text-[#555] mx-auto focus:outline-none focus:border-slate-400 transition-colors"
-                        min="0"
-                      />
-                    </td>
-
-                    {/* Target Retail Price */}
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        value={it.retail_price}
-                        onChange={(e) => updateRowField(idx, "retail_price", e.target.value)}
-                        className="w-full max-w-[90px] bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-400 focus:bg-white rounded-xl p-2 text-center font-bold text-slate-700 mx-auto transition-colors"
-                        min="0"
-                      />
-                    </td>
-
-                    {/* Target Wholesale Price */}
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        value={it.wholesale_price}
-                        onChange={(e) => updateRowField(idx, "wholesale_price", e.target.value)}
-                        className="w-full max-w-[90px] bg-transparent border border-transparent hover:border-slate-200 focus:border-slate-400 focus:bg-white rounded-xl p-2 text-center font-bold text-slate-700 mx-auto transition-colors"
-                        min="0"
-                      />
-                    </td>
-
-                    <td className="py-2.5 px-5 text-left font-black text-slate-900 bg-slate-50/50 group-hover:bg-slate-100/50 transition-colors text-sm font-mono border-r border-slate-100">
-                      {it.total.toFixed(2)} <span className="text-[10px] text-slate-400 font-sans">ج.م</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-slate-400 min-h-[300px]">
-            <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-slate-100 shadow-sm">
-              <FileText size={48} className="text-slate-300" strokeWidth={1.5} />
-            </div>
-            <h3 className="text-lg font-black text-slate-700 mb-1">ورقة الفاتورة خالية</h3>
-            <p className="text-sm font-medium">ابدأ بإدراج منتجات لتسجيل توريد جديد وإضافته لمخازنك.</p>
+          <div className="p-12 text-center text-[#555555] font-bold text-xs">
+            لا توجد أصناف في شيت الفاتورة حالياً. استخدم البحث أو اضغط على إدراج صنف جديد.
           </div>
         )}
       </div>
 
-      {/* Financial totals and finalization controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch" id="purchase-accounting-footer">
-        {/* Helper Tip Section */}
-        <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-[2rem] p-6 lg:p-8 flex flex-col justify-center text-right shadow-lg text-slate-300 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-40 h-40 bg-slate-800 rounded-full -m-20 blur-3xl opacity-50"></div>
-          <div className="relative z-10 space-y-3">
-             <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-300">
-                   <Truck size={14} />
-                </div>
-                <h4 className="font-black text-sm text-white tracking-widest uppercase">دورة توريد وحفظ مسعرة</h4>
-             </div>
-             <p className="text-[13px] leading-relaxed font-medium text-slate-400">
-                بمجرد الاعتماد، يتم تحديث <strong className="text-white">كميات الرصيد</strong> لجميع التعبئات والوحدات المسرودة أعلاه فورياً.
-                إذا كان الباركود غير متواجد على النظام سيتم إدراج الصنف كمنتج جديد وتفعيل شاشات البيع الخاصة به بصورة كاملة.
-             </p>
+      {/* Financial Totals and Submission */}
+      <div className="grid grid-cols-12 gap-4" id="purchase-accounting-footer">
+        <div className="col-span-12 lg:col-span-7 bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col justify-between">
+          <div>
+            <h3 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
+              <Truck size={16} strokeWidth={1.5} />
+              <span>ملاحظات التوريد واحتساب الأثر المخزني</span>
+            </h3>
+            <p className="text-xs text-[#555555] font-semibold mt-2 leading-relaxed">
+              عند اعتماد الفاتورة سيتم إضافة كميات البضائع تلقائياً إلى المستودع وتعديل متوسطات تكلفة الشراء وأسعار البيع.
+            </p>
           </div>
         </div>
 
-        {/* Totals panel */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-[2rem] border border-gray-200 shadow-xl space-y-5" id="purchase-billing-card">
-          <div className="space-y-4">
-            <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border border-slate-100">
-              <span className="text-slate-600 font-bold text-xs flex items-center gap-2">
-                 <Calculator size={16} />
-                 إجمالي قيمة الأصناف
-              </span>
-              <span className="font-extrabold text-slate-900 text-lg font-mono">{subtotal.toFixed(2)} ج.م</span>
-            </div>
+        <div className="col-span-12 lg:col-span-5 bg-[#c3c6bb] p-4 border border-[#222222] space-y-3 font-bold text-xs" id="purchase-billing-card">
+          <div className="flex justify-between items-center pb-2 border-b border-[#888888]">
+            <span className="text-[#555555]">المجموع الفرعي:</span>
+            <span className="text-[#000000]">{(subtotal || 0).toFixed(2)} ج.م</span>
+          </div>
 
-            <div className="space-y-3 px-2">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-bold text-xs flex items-center gap-2">
-                  <span>الضريبة المُضافة</span>
-                  <div className="relative group">
-                    <input
-                      type="number"
-                      value={taxRate}
-                      onChange={(e) => setTaxRate(Number(e.target.value))}
-                      className="w-16 bg-slate-50 border border-slate-200 rounded-lg text-center text-xs font-bold py-1.5 focus:outline-none focus:border-slate-400 focus:bg-white transition-all pr-5"
-                      min="0"
-                    />
-                    <Percent size={12} className="absolute inset-y-0 my-auto right-1.5 text-slate-400" />
-                  </div>
-                </span>
-                <span className="font-extrabold text-slate-700 font-mono text-sm">{taxAmount.toFixed(2)} ج.م</span>
+          <div className="flex justify-between items-center">
+            <span className="text-[#555555]">نسبة الضريبة (%):</span>
+            <input
+              type="number"
+              value={taxRate}
+              onChange={(e) => setTaxRate(Number(e.target.value))}
+              className="w-20 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
+            />
+          </div>
+
+          <div className="flex justify-between items-center">
+            <span className="text-[#555555]">نسبة الخصم (%):</span>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              value={discountPercent !== "" ? discountPercent : ""}
+              onChange={(e) => handleDiscountPercentChange(e.target.value)}
+              className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+              placeholder="0 %"
+            />
+          </div>
+
+          <div className="flex justify-between items-center">
+            <span className="text-[#555555]">قيمة الخصم (ج.م):</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={discount || ""}
+              onChange={(e) => handleDiscountAmountChange(e.target.value)}
+              className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+              placeholder="0.00"
+            />
+          </div>
+
+          <div className="flex justify-between items-center pt-2 border-t border-[#888888] text-sm">
+            <span className="text-[#000000] font-black">الإجمالي الكلي:</span>
+            <span className="text-[#000000] font-black">{(total || 0).toFixed(2)} ج.م</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-1">
+            <div>
+              <label className="block text-[#555555] mb-1">المدفوع:</label>
+              <input
+                type="number"
+                value={paid}
+                onChange={(e) => setPaid(Number(e.target.value))}
+                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
+              />
+              <div className="flex gap-1 mt-1">
+                <button type="button" onClick={() => setPaid(total)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
+                <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
+                <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
               </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-bold text-xs flex items-center gap-2">
-                  <span>قيمة خصم مستقطع</span>
-                  <div className="relative group">
-                    <input
-                      type="number"
-                      value={discount}
-                      onChange={(e) => setDiscount(Number(e.target.value))}
-                      className="w-20 bg-slate-50 border border-slate-200 rounded-lg text-center font-bold text-xs py-1.5 focus:outline-none focus:border-slate-400 focus:bg-white transition-all pl-6"
-                      min="0"
-                    />
-                    <span className="absolute inset-y-0 my-auto left-2 text-[10px] items-center flex text-slate-400 font-bold">ج.م</span>
-                  </div>
-                </span>
-                <span className="font-extrabold text-[#b07070] font-mono text-sm">-{discount.toFixed(2)} ج.م</span>
-              </div>
             </div>
-
-            <div className="border-t-2 border-dashed border-slate-100 pt-5 flex justify-between items-end px-2">
-              <span className="text-slate-900 font-black tracking-tight text-sm">صافي المطلق للفاتورة</span>
-              <span className="font-black text-slate-950 text-2xl font-mono">{total.toFixed(2)} <span className="text-[12px] text-slate-500 font-sans">ج.م</span></span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 pt-3">
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2 focus-within:ring-2 focus-within:ring-slate-900/10 focus-within:border-slate-300 transition-all">
-                <label className="block text-slate-600 font-black text-[11px] mb-1">المسدد نقداً للمورد</label>
-                <div className="relative">
-                   <input
-                     type="number"
-                     value={paid}
-                     onChange={(e) => setPaid(Number(e.target.value))}
-                     className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-center font-black text-sm text-slate-900 focus:outline-none transition-all font-mono"
-                     min="0"
-                   />
-                </div>
-              </div>
-              <div className={`p-3.5 rounded-2xl border space-y-2 flex flex-col justify-between transition-all ${remaining > 0 ? "bg-red-50 border-[#b07070]/30 shadow-inner" : "bg-slate-50 border-slate-200"}`}>
-                <label className={`block font-black text-[11px] mb-1 ${remaining > 0 ? "text-[#b07070]" : "text-slate-600"}`}>الرصيد الآجل المتبقي</label>
-                <div className={`w-full rounded-xl py-2.5 text-center font-black text-sm transition-all font-mono border ${remaining > 0 ? "bg-white text-[#b07070] border-transparent shadow-sm" : "bg-white text-slate-900 border-transparent shadow-sm"}`}>
-                  {remaining.toFixed(2)} ج.م
-                </div>
+            <div>
+              <label className="block text-[#555555] mb-1">المتبقي للمورد:</label>
+              <div className="w-full h-9 bg-[#b8bcb2]/60 border border-[#888888] flex items-center justify-center font-bold text-xs text-[#000000]">
+                {(remaining || 0).toFixed(2)} ج.م
               </div>
             </div>
           </div>
@@ -786,138 +990,211 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
             id="btn-confirm-purchase-invoice"
             onClick={handleSubmit}
             disabled={loading || items.length === 0}
-            className="w-full bg-[#222] hover:bg-black text-white font-black py-4 px-4 rounded-2xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-lg active:scale-[0.98]"
+            className="w-full h-10 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 cursor-pointer disabled:opacity-40"
           >
-            <Save size={18} strokeWidth={2.5} />
-            <span>تسجيل وحفظ فاتورة الإستيراد</span>
+            <Save size={16} strokeWidth={1.5} />
+            <span>حفظ واعتماد الفاتورة</span>
           </button>
         </div>
       </div>
 
-      {/* Styled 80mm Printable receipt pop-up dialog */}
+      {/* Invoice History Modal */}
+      {showInvoiceHistory && (
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50 no-print">
+          <div className="bg-[#c3c6bb] border border-[#222222] p-4 w-full max-w-2xl relative space-y-4 max-h-[90vh] flex flex-col">
+            <button
+              onClick={() => setShowInvoiceHistory(false)}
+              className="absolute top-3 left-3 w-7 h-7 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+            <h3 className="text-sm font-black text-[#000000] border-b border-[#888888] pb-2">
+              سجل فواتير المشتريات
+            </h3>
+            <div className="overflow-y-auto flex-1 bg-white border border-[#888888]">
+              {historyLoading ? (
+                <div className="p-8 text-center text-[#555555] font-bold">جاري تحميل الفواتير...</div>
+              ) : historyInvoices.length > 0 ? (
+                <table className="w-full text-sm text-center border-collapse">
+                  <thead>
+                    <tr className="bg-[#222222] text-[#c3c6bb]">
+                      <th className="py-2 px-3">رقم الفاتورة</th>
+                      <th className="py-2 px-3">المورد</th>
+                      <th className="py-2 px-3">التاريخ</th>
+                      <th className="py-2 px-3">الإجمالي</th>
+                      <th className="py-2 px-3">إجراء</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#888888]/40">
+                    {historyInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-[#b8bcb2] transition-colors text-black font-bold">
+                        <td className="py-2 px-3 font-mono">{inv.invoice_number}</td>
+                        <td className="py-2 px-3">{inv.customer_supplier_name}</td>
+                        <td className="py-2 px-3 font-mono">{inv.date}</td>
+                        <td className="py-2 px-3 font-mono">{(inv.total || 0).toFixed(2)} ج.م</td>
+                        <td className="py-2 px-3">
+                          <button
+                            onClick={() => handleReprintInvoice(inv.id)}
+                            className="bg-[#222222] text-[#c3c6bb] hover:bg-[#000000] px-3 py-1 font-bold text-xs flex items-center gap-1 mx-auto cursor-pointer"
+                          >
+                            <Printer size={12} /> طباعة
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="p-8 text-center text-[#555555] font-bold">لا توجد فواتير سابقة.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* PRINT RECEIPT MODAL */}
       {showPrintModal && printData && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex justify-center items-center p-4 z-50 overflow-y-auto no-print">
-          <div className="bg-white rounded-[2rem] p-6 sm:p-8 w-full max-w-sm border border-slate-100 shadow-2xl relative animate-fade-in shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)]">
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50 no-print">
+          <div className="bg-[#c3c6bb] p-4 w-full max-w-sm border border-[#222222] relative flex flex-col space-y-3 font-sans">
             <button
               onClick={() => {
                 setShowPrintModal(false);
                 setPrintData(null);
-                setImageSavedStatus("");
               }}
-              className="absolute top-5 left-5 w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 rounded-full text-slate-700 hover:text-slate-950 transition-all cursor-pointer"
+              className="absolute top-3 left-3 w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] cursor-pointer"
             >
-              <X size={16} strokeWidth={2.5} />
+              <X size={16} />
             </button>
 
-            <h3 className="text-base font-black text-slate-900 text-center mb-1">معاينة ورقة الدليل</h3>
-            <p className="text-xs text-slate-500 text-center mb-6 font-sans font-bold">صورة ملتقطة للعملية للتوثيق المكتبي</p>
+            <div className="text-center">
+              <h3 className="text-xs font-black text-[#000000]">إيصال توريد واستلام</h3>
+              <p className="text-xs text-[#555555] font-semibold mt-0.5">معاينة سند المشتريات</p>
+            </div>
 
-            {/* Receipt container simulation */}
             <div
               id="thermal-receipt-printable-area"
-              className="bg-white p-5 mx-auto font-mono text-slate-900 space-y-4 printable-receipt text-right shadow-[0_0_15px_rgba(0,0,0,0.05)] border border-slate-200 relative"
-              style={{ direction: "rtl", width: "80mm", minWidth: "80mm", maxWidth: "80mm" }}
+              className="printable-receipt"
+              style={{
+                direction: "rtl",
+                width: "302px",
+                minWidth: "302px",
+                maxWidth: "302px",
+                boxSizing: "border-box",
+                backgroundColor: "#ffffff",
+                color: "#000000",
+                padding: "16px 12px",
+                margin: "0 auto",
+                fontFamily: "Arial, Tahoma, sans-serif",
+                fontSize: "11px",
+                border: "1px solid #000000",
+                lineHeight: "1.4"
+              }}
             >
-               {/* Jagged edge effect top */}
-               <div className="absolute top-[-5px] left-0 right-0 h-[10px] bg-repeat-x z-10" style={{backgroundImage: `radial-gradient(circle at 50% 0, transparent 0, transparent 4px, white 5px)` , backgroundSize: `10px 10px`}}></div>
-
-              <div className="text-center space-y-1 relative z-0 text-slate-900">
-                <h4 className="font-black text-sm tracking-tight">{printData.marketName || "مؤسسة المتجر المتقدم"}</h4>
-                <p className="text-[10px] text-slate-600 font-bold">هاتف: {printData.marketPhone || "غير مسجل"} - سجل مشتريات مبسط</p>
-                <div className="border-b border-dashed border-slate-400 my-2"></div>
-                <p className="text-[11px] bg-slate-900 text-white inline-block px-3 py-0.5 rounded font-black tracking-widest mt-1">إيصال توريد و استلام</p>
-              </div>
-
-              <div className="space-y-1 text-[10px] leading-relaxed pt-2">
-                <div className="flex justify-between"><span className="font-bold text-slate-600">رقم المرجع:</span> <span className="font-black">{printData.invoice_number}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-600">التاريخ:</span> <span className="font-black">{printData.arabicDateStr || printData.date}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-600">المورد:</span> <span className="font-black bg-slate-100 px-1 rounded">{printData.supplier_name}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-600">أمناء الخزينة:</span> <span className="font-black">{printData.cashier}</span></div>
-                <div className="flex justify-between"><span className="font-bold text-slate-600">صندوق الدفع:</span> <span className="font-black">{printData.payment_source === "main_safe" ? "الخزنة المركزية" : "مبيعات الكاشير"}</span></div>
-              </div>
-
-              {/* Invoice table header */}
-              <div className="border-t-2 border-slate-900 pt-2 pb-1">
-                <div className="flex justify-between font-black text-[10px] pb-1 border-b border-dashed border-slate-300 uppercase tracking-widest">
-                  <span className="w-1/2 text-right">البيان/الصافي</span>
-                  <span className="w-1/4 text-center">السعر</span>
-                  <span className="w-1/4 text-left">الإجمالي</span>
+              {/* Receipt Header */}
+              <div style={{ textAlign: "center", marginBottom: "8px" }}>
+                <h4 style={{ fontSize: "15px", fontWeight: "900", margin: "0 0 2px 0", color: "#000000" }}>
+                  {printData.marketName || "سوبرماركت المدينة المنورة"}
+                </h4>
+                <div style={{ margin: "6px 0 4px 0", padding: "2px 0", borderTop: "1px solid #000000", borderBottom: "1px solid #000000", fontWeight: "bold", fontSize: "11px" }}>
+                  إيصال مشتريات وتوريد
                 </div>
-                {/* List items */}
-                <div className="py-1 text-[10px] space-y-1.5 text-slate-800 font-bold">
+              </div>
+
+              {/* Receipt Meta Details */}
+              <div style={{ fontSize: "10px", fontWeight: "bold", borderBottom: "1px dashed #000000", paddingBottom: "6px", marginBottom: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>رقم سند التوريد:</span>
+                  <span style={{ fontFamily: "monospace", fontSize: "11px" }}>{printData.invoice_number}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>التاريخ:</span>
+                  <span>{printData.date}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>المورد:</span>
+                  <span>{printData.supplier_name}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
+                  <span>المستلم:</span>
+                  <span>{printData.cashier || "النظام"}</span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10px", marginBottom: "8px" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1.5px solid #000000", fontWeight: "900" }}>
+                    <th style={{ textAlign: "right", paddingBottom: "4px" }}>الصنف</th>
+                    <th style={{ textAlign: "center", paddingBottom: "4px", width: "40px" }}>ك</th>
+                    <th style={{ textAlign: "left", paddingBottom: "4px", width: "65px" }}>الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {printData.items.map((it: any, index: number) => (
-                    <div key={index} className="flex justify-between items-start pt-1">
-                      <span className="w-1/2 text-right leading-tight">
-                        {it.name || "صنف مجهول"} <br />
-                        <span className="text-slate-500 text-[9px]">العدد: {it.quantity} {it.unit}</span>
-                      </span>
-                      <span className="w-1/4 text-center mt-1">{(it.purchase_price || 0).toFixed(1)}</span>
-                      <span className="w-1/4 text-left font-black mt-1">{(it.total || 0).toFixed(2)}</span>
-                    </div>
+                    <tr key={index} style={{ borderBottom: "1px dashed #dddddd" }}>
+                      <td style={{ textAlign: "right", padding: "4px 0", fontWeight: "bold", wordBreak: "break-word" }}>
+                        {it.name}
+                      </td>
+                      <td style={{ textAlign: "center", padding: "4px 0", fontFamily: "monospace" }}>
+                        {it.quantity} {it.unit}
+                      </td>
+                      <td style={{ textAlign: "left", padding: "4px 0", fontWeight: "bold", fontFamily: "monospace" }}>
+                        {(it.total || 0).toFixed(2)}
+                      </td>
+                    </tr>
                   ))}
+                </tbody>
+              </table>
+
+              {/* Totals Summary */}
+              <div style={{ borderTop: "1.5px solid #000000", paddingTop: "6px", fontSize: "10px", fontWeight: "bold" }}>
+                <div style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  backgroundColor: "#000000",
+                  color: "#ffffff",
+                  padding: "5px 6px",
+                  fontWeight: "900",
+                  fontSize: "12px",
+                  marginTop: "4px",
+                  marginBottom: "4px"
+                }}>
+                  <span>إجمالي التوريد:</span>
+                  <span style={{ fontFamily: "monospace" }}>{(printData.total || 0).toFixed(2)} ج.م</span>
                 </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginTop: "4px" }}>
+                  <span>جهة الدفع:</span>
+                  <span style={{ fontFamily: "monospace", fontWeight: "bold" }}>
+                    {printData.payment_source === "cash_register" ? "درج الكاشير" : "الخزينة الرئيسية"}
+                  </span>
+                </div>
+                {printData.paid !== undefined && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#333333", marginTop: "2px" }}>
+                    <span>المدفوع للمورد:</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.paid || 0).toFixed(2)} ج.م</span>
+                  </div>
+                )}
+                {printData.remaining !== undefined && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#333333", marginTop: "2px" }}>
+                    <span>الباقي للمورد:</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.remaining || 0).toFixed(2)} ج.م</span>
+                  </div>
+                )}
               </div>
 
-              {/* Total calculations */}
-              <div className="border-t-2 border-slate-900 pt-2 space-y-1 text-[10px] text-slate-800">
-                <div className="flex justify-between font-bold">
-                  <span>الإجمالي الجزئي</span>
-                  <span>{printData.subtotal.toFixed(2)} ج.م</span>
-                </div>
-                {printData.tax > 0 && (
-                  <div className="flex justify-between font-bold">
-                    <span>تحصيل ضريبي مُضاف</span>
-                    <span>{printData.tax.toFixed(2)} ج.م</span>
-                  </div>
-                )}
-                {printData.discount > 0 && (
-                  <div className="flex justify-between font-bold text-[#b07070]">
-                    <span>خصم معتمد (تنقيص)</span>
-                    <span>-{printData.discount.toFixed(2)} ج.م</span>
-                  </div>
-                )}
-                <div className="flex justify-between font-black text-[12px] bg-slate-100 p-1.5 rounded mt-1 border border-slate-200">
-                  <span>إجمالي الاستحقاق</span>
-                  <span>{printData.total.toFixed(2)} ج.م</span>
-                </div>
-                <div className="flex justify-between text-[10px] font-bold mt-2">
-                  <span>النقدية المسددة حالياً</span>
-                  <span>{printData.paid.toFixed(2)} ج.م</span>
-                </div>
-                {printData.remaining > 0 && (
-                  <div className="flex justify-between font-black text-slate-500 text-[10px] border-t border-dashed border-slate-300 pt-1 mt-1">
-                    <span>متبقى مستحق (دين آجل)</span>
-                    <span>{printData.remaining.toFixed(2)} ج.م</span>
-                  </div>
-                )}
+              {/* Footer */}
+              <div style={{ textAlign: "center", marginTop: "10px", paddingTop: "6px", borderTop: "1px dashed #000000", fontSize: "9px", fontWeight: "bold", color: "#222222" }}>
+                <p style={{ margin: "0", fontSize: "8px", color: "#666666", fontFamily: "monospace" }}>InnoCode POS System</p>
               </div>
-
-              <div className="text-center pt-3 pb-1 border-t-2 border-slate-900 text-[9px] text-slate-600 font-bold leading-relaxed">
-                <p>--- تمت المراجعة والإستلام ---</p>
-                <p>مخرج إلكتروني رسمي للرقابة والمتابعة</p>
-              </div>
-              
-              {/* Jagged edge effect bottom */}
-              <div className="absolute bottom-[-5px] left-0 right-0 h-[10px] bg-repeat-x z-10" style={{backgroundImage: `radial-gradient(circle at 50% 10px, transparent 0, transparent 4px, white 5px)` , backgroundSize: `10px 10px`}}></div>
             </div>
 
-            {/* Automation image-save status alert */}
-            {imageSavedStatus && (
-              <div className="mt-5 p-3 bg-slate-50 border border-slate-200 rounded-xl text-[10px] md:text-sm text-center font-sans font-bold text-slate-600 shadow-sm">
-                {imageSavedStatus}
-              </div>
-            )}
-
-            {/* Print trigger button */}
-            <div className="mt-5 flex gap-3">
-              <button
-                onClick={handleManualPrint}
-                className="flex-1 bg-[#222] hover:bg-black text-white font-black py-3.5 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
-              >
-                <Printer size={16} strokeWidth={2.5} />
-                <span>تنفيذ الطباعة</span>
-              </button>
-            </div>
+            <button
+              onClick={handleManualPrint}
+              className="w-full h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 cursor-pointer"
+            >
+              <Printer size={16} strokeWidth={1.5} />
+              <span>طباعة المستند</span>
+            </button>
           </div>
         </div>
       )}
