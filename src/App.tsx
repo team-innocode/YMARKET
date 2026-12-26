@@ -17,11 +17,14 @@ import DeveloperPanel from "./components/DeveloperPanel";
 import { Menu } from "lucide-react";
 
 import InvoicesRegister from "./components/InvoicesRegister";
+import LicenseGate from "./components/LicenseGate";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [licenseChecked, setLicenseChecked] = useState(false);
+  const [licenseActive, setLicenseActive] = useState(true);
 
   // Load user session on startup if saved locally
   useEffect(() => {
@@ -34,6 +37,15 @@ export default function App() {
         localStorage.removeItem("supermarket_user_session");
       }
     }
+  }, []);
+
+  useEffect(() => {
+    const isDesktop = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+    if (!isDesktop) return;
+    fetch("/api/license/status").then(async (response) => {
+      const data = await response.json();
+      setLicenseActive(Boolean(response.ok && data.active));
+    }).catch(() => setLicenseActive(false)).finally(() => setLicenseChecked(true));
   }, []);
 
   const handleLoginSuccess = (user: User) => {
@@ -91,6 +103,9 @@ export default function App() {
         return <Dashboard currentUser={currentUser} onNavigateToTab={(tab) => setActiveTab(tab)} />;
     }
   };
+
+  const isDesktop = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+  if (isDesktop && (!licenseChecked || !licenseActive)) return <LicenseGate />;
 
   // If session is unauthenticated, load login UI screen
   if (!currentUser) {
