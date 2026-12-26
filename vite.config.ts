@@ -5,6 +5,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Electron loads the built page with file://, so assets must use relative paths.
+    base: './',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
