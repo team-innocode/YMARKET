@@ -1,15 +1,11 @@
-import React, { useEffect, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from "recharts";
+import React, { useEffect, useState, useMemo } from "react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import {
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
   AlertTriangle,
   Receipt,
   ArrowUpLeft,
   RefreshCw,
   ShoppingBag,
-  Bell,
   Eye,
   Edit,
   Trash2,
@@ -17,8 +13,14 @@ import {
   Lock,
   CheckCircle,
   X,
-  CreditCard,
-  UserCheck
+  Calendar,
+  Search,
+  Printer,
+  FileText,
+  Filter,
+  DollarSign,
+  ArrowDownLeft,
+  ChevronDown
 } from "lucide-react";
 import { DashboardStats, User, Invoice, InvoiceItem } from "../types";
 
@@ -33,23 +35,34 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Modals and interactive overlays state
+  // Date and filter states for Recent Invoices
+  const getTodayStr = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
+  const [datePreset, setDatePreset] = useState<"today" | "yesterday" | "custom" | "all">("today");
+  const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<"all" | "sales" | "purchases" | "returned">("all");
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+
+  // Modals state
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
   const [viewInvoiceItems, setViewInvoiceItems] = useState<InvoiceItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
 
-  // Edit Invoice Modal
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
   const [editCustomerName, setEditCustomerName] = useState("");
   const [editPaymentSource, setEditPaymentSource] = useState<"cash_register" | "main_safe">("cash_register");
   const [editPaid, setEditPaid] = useState(0);
   const [editRemaining, setEditRemaining] = useState(0);
 
-  // Delete Confirm Modal
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleteInvoiceNumber, setDeleteInvoiceNumber] = useState("");
 
-  // Return/Refund Confirm Modal
   const [returnInvoice, setReturnInvoice] = useState<Invoice | null>(null);
   const [returnInvoiceDetails, setReturnInvoiceDetails] = useState<{ invoice: any; items: any[] } | null>(null);
   const [returnQuantities, setReturnQuantities] = useState<Record<number, number>>({});
@@ -72,19 +85,22 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
           });
           setReturnQuantities(initialQ);
         })
-        .catch((err) => console.error("Error fetching invoice details for refund:", err))
+        .catch((err) => console.error("خطأ جلب بيانات الفاتورة:", err))
         .finally(() => setLoadingReturnDetails(false));
     } else {
       setReturnInvoiceDetails(null);
     }
   }, [returnInvoice]);
 
-  const fetchStats = async () => {
+  const fetchStats = async (dateParam?: string, modeParam?: string) => {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/dashboard/stats");
-      if (!response.ok) throw new Error("فشل اتصال الشاشة الرئيسية بقاعدة البيانات المحاسبية.");
+      const d = dateParam !== undefined ? dateParam : (datePreset === "all" ? "" : selectedDate);
+      const m = modeParam !== undefined ? modeParam : (datePreset === "all" ? "all" : "today");
+      const url = `/api/dashboard/stats?date=${encodeURIComponent(d)}&viewMode=${encodeURIComponent(m)}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("فشل اتصال لوحة التحكم بالنظام المحاسبي.");
       const data = await response.json();
       setStats(data);
     } catch (err: any) {
@@ -94,11 +110,41 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
     }
   };
 
+  const handleDatePresetChange = (preset: "today" | "yesterday" | "custom" | "all") => {
+    setDatePreset(preset);
+    const today = new Date();
+    const formatDate = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    if (preset === "today") {
+      const dStr = formatDate(today);
+      setSelectedDate(dStr);
+      fetchStats(dStr, "today");
+    } else if (preset === "yesterday") {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const dStr = formatDate(y);
+      setSelectedDate(dStr);
+      fetchStats(dStr, "today");
+    } else if (preset === "all") {
+      fetchStats("", "all");
+    }
+  };
+
+  const handleCustomDateChange = (newDate: string) => {
+    setSelectedDate(newDate);
+    setDatePreset("custom");
+    fetchStats(newDate, "today");
+  };
+
   useEffect(() => {
     fetchStats();
   }, []);
 
-  // Set response alert timeout
   useEffect(() => {
     if (successMsg) {
       const timer = setTimeout(() => setSuccessMsg(""), 4500);
@@ -106,7 +152,6 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
     }
   }, [successMsg]);
 
-  // Handle invoice view details (loads list of products)
   const handleViewInvoice = async (inv: Invoice) => {
     setViewInvoice(inv);
     setLoadingItems(true);
@@ -117,14 +162,12 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
         setViewInvoiceItems(data.items || []);
       }
     } catch (err) {
-      console.error("فشل تحميل أصناف الفاتورة تفصيلياً", err);
-      // Optional: show a silent toast or error locally, no need to alert to keep UX smooth
+      console.error("فشل تحميل أصناف الفاتورة", err);
     } finally {
       setLoadingItems(false);
     }
   };
 
-  // Trigger modification saver
   const handleSaveEditInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editInvoice || !editInvoice.id) return;
@@ -144,10 +187,10 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || "تعذر مراجعة وتعديل الفاتورة.");
+        throw new Error(errData.error || "تعذر تعديل بيانات الفاتورة.");
       }
 
-      setSuccessMsg(`تم تعديل بيانات الفاتورة رقم ${editInvoice.invoice_number} بنجاح وتسجيل الإجراء بسجلات التدقيق.`);
+      setSuccessMsg(`تم تعديل بيانات الفاتورة رقم ${editInvoice.invoice_number} بنجاح.`);
       setEditInvoice(null);
       fetchStats();
     } catch (err: any) {
@@ -155,7 +198,6 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
     }
   };
 
-  // Trigger Delete execution
   const handleDeleteInvoice = async () => {
     if (!deleteId) return;
 
@@ -166,10 +208,10 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
 
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || "فشل تنفيذ عملية الحذف الأمنية.");
+        throw new Error(errData.error || "فشل تنفيذ عملية الحذف.");
       }
 
-      setSuccessMsg(`تم حذف الفاتورة وإلغاؤها بالكامل، واستعادة كميات البضائع للمخزن وحفظ الإجراء رقابياً.`);
+      setSuccessMsg(`تم حذف الفاتورة وإلغاؤها واستعادة الكميات للمخزن بنجاح.`);
       setDeleteId(null);
       fetchStats();
     } catch (err: any) {
@@ -177,7 +219,6 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
     }
   };
 
-  // Trigger Safe Refund/Return Execution
   const handleReturnInvoice = async () => {
     if (!returnInvoice || !returnInvoice.id) return;
 
@@ -213,11 +254,7 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
         throw new Error(errData.error || "خطأ أثناء إجراء معاملة المرتجع.");
       }
 
-      const successLabel = returnType === "partial" 
-        ? `[عملية مرتجع جزئي] تم استرداد البضائع المحددة من الفاتورة رقم ${returnInvoice.invoice_number} بنجاح وقيد الحسابات.`
-        : `[عملية مرتجع كامل] تم إرجاع الفاتورة رقم ${returnInvoice.invoice_number} بالكامل بنجاح.`;
-
-      setSuccessMsg(successLabel);
+      setSuccessMsg(`تم تسجيل مرتجع الفاتورة رقم ${returnInvoice.invoice_number} بنجاح.`);
       setReturnInvoice(null);
       fetchStats();
     } catch (err: any) {
@@ -225,32 +262,6 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex flex-col justify-center items-center h-96 gap-4" id="dashboard-loading">
-        <div className="w-12 h-12 border-4 border-slate-100 border-t-slate-950 rounded-full animate-spin"></div>
-        <p className="text-slate-500 text-xs font-semibold">جاري تحديث لوحة التحكم والمؤشرات الفورية الشاملة...</p>
-      </div>
-    );
-  }
-
-  if (error || !stats) {
-    return (
-      <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-4 animate-fade-in" id="dashboard-error">
-        <AlertTriangle size={48} className="text-yellow-500" />
-        <h3 className="text-lg font-bold text-gray-800">تنبيه اتصال بقاعدة البيانات</h3>
-        <p className="text-[#222] text-sm max-w-md font-bold">{error || "تأكد من تشغيل الخادم وتثبيت الحزم بالكامل"}</p>
-        <button
-          onClick={fetchStats}
-          className="bg-slate-950 hover:bg-black text-white font-bold py-2.5 px-6 rounded-xl text-sm transition-all"
-        >
-          إعادة المحاولة
-        </button>
-      </div>
-    );
-  }
-
-  // Permission Checks based on criteria
   const isAdmin = currentUser?.role === "admin";
   const canViewReports = isAdmin || currentUser?.permissions?.includes("reports");
   const canViewStats = isAdmin || currentUser?.permissions?.includes("dashboard_stats");
@@ -259,377 +270,529 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
   const canDeleteInvoice = isAdmin || currentUser?.permissions?.includes("delete_invoice");
   const canReturnInvoice = isAdmin || currentUser?.permissions?.includes("return_invoice");
 
-  // Invoices filtered: Cashiers only see Sales, others depend on permission
-  const filteredInvoices = (stats.recentInvoices || []).filter((inv) => {
-    if (inv.type === "purchases") {
-      return canViewPurchasesInvoices;
-    }
-    return true; // Sales are visible to everyone
-  });
+  const rawInvoices = stats?.recentInvoices || [];
+
+  const filteredInvoices = useMemo(() => {
+    return rawInvoices.filter((inv) => {
+      if (inv.type === "purchases" && !canViewPurchasesInvoices) return false;
+
+      // Filter by type
+      if (invoiceTypeFilter === "sales" && inv.type !== "sales") return false;
+      if (invoiceTypeFilter === "purchases" && inv.type !== "purchases") return false;
+      if (invoiceTypeFilter === "returned" && inv.status !== "returned" && inv.status !== "partial_returned") return false;
+
+      // Filter by search keyword
+      if (invoiceSearch.trim() !== "") {
+        const q = invoiceSearch.trim().toLowerCase();
+        const num = String(inv.invoice_number || "").toLowerCase();
+        const party = String(inv.customer_supplier_name || "").toLowerCase();
+        const creator = String(inv.created_by || "").toLowerCase();
+        const notes = String((inv as any).notes || "").toLowerCase();
+        if (!num.includes(q) && !party.includes(q) && !creator.includes(q) && !notes.includes(q)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [rawInvoices, invoiceTypeFilter, invoiceSearch, canViewPurchasesInvoices]);
+
+  // Counts & financial calculations for the day's records
+  const dayStatsCalculations = useMemo(() => {
+    let salesTotal = 0;
+    let salesCount = 0;
+    let purchasesTotal = 0;
+    let purchasesCount = 0;
+    let returnsTotal = 0;
+    let returnsCount = 0;
+
+    rawInvoices.forEach((inv) => {
+      const tot = Number(inv.total) || 0;
+      if (inv.status === "returned" || inv.status === "partial_returned") {
+        returnsTotal += tot;
+        returnsCount++;
+      } else if (inv.type === "sales") {
+        salesTotal += tot;
+        salesCount++;
+      } else if (inv.type === "purchases") {
+        purchasesTotal += tot;
+        purchasesCount++;
+      }
+    });
+
+    const netCash = salesTotal - returnsTotal;
+
+    return {
+      totalInvoices: rawInvoices.length,
+      salesTotal,
+      salesCount,
+      purchasesTotal,
+      purchasesCount,
+      returnsTotal,
+      returnsCount,
+      netCash
+    };
+  }, [rawInvoices]);
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex flex-col justify-center items-center h-96 gap-4" id="dashboard-loading">
+        <div className="w-8 h-8 border-2 border-[#222222] border-t-transparent animate-spin"></div>
+        <p className="text-[#222222] text-xs font-bold">جاري تحميل لوحة التحكم المحاسبية...</p>
+      </div>
+    );
+  }
+
+  if (error || !stats) {
+    return (
+      <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-x-4 gap-y-2 bg-[#c3c6bb] border border-[#222222]" id="dashboard-error">
+        <AlertTriangle size={32} className="text-[#222222]" />
+        <h3 className="text-sm font-bold text-[#000000]">خطأ في الاتصال بالحسابات</h3>
+        <p className="text-[#222222] text-xs font-bold max-w-md">{error || "تأكد من تشغيل الخادم والاتصال بقاعدة البيانات"}</p>
+        <button
+          onClick={() => fetchStats()}
+          className="h-9 px-6 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer"
+        >
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-6 md:space-y-8 select-none font-sans scrollbar-none" id="dashboard-view" style={{ direction: "rtl" }}>
+    <div className="w-full space-y-6 select-none font-sans" id="dashboard-view" style={{ direction: "rtl" }}>
       
-      {/* Top Banner Greeting */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pb-2" id="dashboard-heading">
-        <div className="text-right space-y-1">
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-            لوحة المراقبة المحاسبية
-          </h2>
-          <p className="text-sm text-slate-500 font-medium">
-            مؤشرات مبيعات ومرتجعات السوبرماركت الفورية والتحكم بصلاحيات تعديل وحذف الفواتير
-          </p>
+      {/* Page Header Bar */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" id="dashboard-heading">
+        <div className="text-right">
+          <h2 className="text-xl font-extrabold text-[#000000]">لوحة التحكم والمراقبة المحاسبية</h2>
+          <p className="text-xs text-[#555555] font-semibold mt-1">المؤشرات المالية والسجلات الفورية للمتجر</p>
         </div>
         <button
-          onClick={fetchStats}
+          onClick={() => fetchStats()}
           id="btn-refresh-dashboard"
-          className="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 transition-all cursor-pointer shadow-sm"
+          className="h-9 px-4 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] font-bold text-xs text-[#000000] transition-colors flex items-center gap-2 cursor-pointer"
         >
-          <RefreshCw size={14} className="text-slate-500" />
+          <RefreshCw size={16} strokeWidth={1.5} />
           <span>تحديث الشاشة</span>
         </button>
       </div>
 
-      {/* Success Alarm Toast */}
+      {/* Success Notification Alert */}
       {successMsg && (
-        <div className="bg-slate-950 border-r-4 border-slate-700 p-4 rounded-xl text-white text-xs flex items-center gap-3 shadow-md animate-slide-in-right" id="dashboard-success-toast">
-          <CheckCircle size={18} className="text-white shrink-0" />
-          <p className="font-semibold text-right">{successMsg}</p>
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-3" id="dashboard-success-toast">
+          <CheckCircle size={16} strokeWidth={1.5} className="text-[#000000] shrink-0" />
+          <p className="font-bold text-right">{successMsg}</p>
         </div>
       )}
 
-      {/* RENDER STATS GRIDS IF PERMITTED */}
+      {/* 12-COLUMN GRID SECTION */}
       {canViewStats ? (
-        <div className="space-y-8" id="financial-statistics-section">
+        <div className="space-y-6" id="financial-statistics-section">
           
-          {/* Main KPI Stats Cards Grid (Classic + 3 New Daily Dashboard Metrics) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="dashboard-kpis">
+          {/* 12-COLUMN GRID: KPI Metrics */}
+          <div className="grid grid-cols-12 gap-4" id="dashboard-kpis">
             
-            {/* Sales Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-sales">
-              <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
-                  <TrendingUp size={18} strokeWidth={1.5} />
-                </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  المبيعات
-                </span>
+            {/* KPI Card 1 */}
+            <div className="col-span-12 min-[420px]:col-span-6 lg:col-span-3 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="kpi-sales">
+              <div className="flex justify-between items-center pb-2 border-b border-[#888888]">
+                <span className="text-xs font-bold text-[#555555]">المبيعات الكلية</span>
+                <span className="text-xs font-mono font-bold text-[#222222]">٠١</span>
               </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.sales?.total || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
-                <span className="text-xs text-slate-400 font-medium">({stats.sales?.count || 0} فاتورة)</span>
+              <div className="text-right mt-3">
+                <h3 className="text-2xl font-black text-[#000000]">
+                  {(stats.sales?.total || 0).toFixed(2)} <span className="text-xs font-bold text-[#555555]">ج.م</span>
+                </h3>
+                <span className="text-xs text-[#555555] font-semibold block mt-1">{stats.sales?.count || 0} فواتير مسجلة</span>
               </div>
             </div>
 
-            {/* Purchases Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-purchases">
-              <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
-                  <TrendingDown size={18} strokeWidth={1.5} />
-                </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  المشتريات
-                </span>
+            {/* KPI Card 2 */}
+            <div className="col-span-12 min-[420px]:col-span-6 lg:col-span-3 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="kpi-purchases">
+              <div className="flex justify-between items-center pb-2 border-b border-[#888888]">
+                <span className="text-xs font-bold text-[#555555]">المشتريات الكلية</span>
+                <span className="text-xs font-mono font-bold text-[#222222]">٠٢</span>
               </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.purchases?.total || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
-                <span className="text-xs text-slate-400 font-medium">({stats.purchases?.count || 0} فاتورة)</span>
+              <div className="text-right mt-3">
+                <h3 className="text-2xl font-black text-[#000000]">
+                  {(stats.purchases?.total || 0).toFixed(2)} <span className="text-xs font-bold text-[#555555]">ج.م</span>
+                </h3>
+                <span className="text-xs text-[#555555] font-semibold block mt-1">{stats.purchases?.count || 0} فواتير توريد</span>
               </div>
             </div>
 
-            {/* Profit Stats KPI Card */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-profits">
-              <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-slate-900 flex items-center justify-center text-white border border-slate-800 shadow-md shadow-slate-900/20">
-                  <DollarSign size={18} strokeWidth={1.5} />
-                </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  صافي الأرباح
-                </span>
+            {/* KPI Card 3 */}
+            <div className="col-span-12 min-[420px]:col-span-6 lg:col-span-3 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="kpi-profits">
+              <div className="flex justify-between items-center pb-2 border-b border-[#888888]">
+                <span className="text-xs font-bold text-[#555555]">صافي الأرباح</span>
+                <span className="text-xs font-mono font-bold text-[#222222]">٠٣</span>
               </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-[#739e73] tracking-tight">{(stats.profit || 0).toFixed(2)} <span className="text-sm font-medium text-[#739e73]/70">ج.م</span></h3>
-                <span className="text-xs text-slate-400 font-medium">المكسب التراكمي الفعلي</span>
+              <div className="text-right mt-3">
+                <h3 className="text-2xl font-black text-[#000000]">
+                  {(stats.profit || 0).toFixed(2)} <span className="text-xs font-bold text-[#555555]">ج.م</span>
+                </h3>
+                <span className="text-xs text-[#555555] font-semibold block mt-1">المكسب الأسبوعي الفعلي</span>
               </div>
             </div>
 
-            {/* NEW STATS CARD 1: Cash in Drawer (رصيد درج الكاشير) */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-green-50/20 to-transparent" id="kpi-drawer-cash">
-              <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60 font-bold text-sm">
-                  د.ك
-                </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  نقدية الدرج
-                </span>
+            {/* KPI Card 4 */}
+            <div className="col-span-12 min-[420px]:col-span-6 lg:col-span-3 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="kpi-drawer-cash">
+              <div className="flex justify-between items-center pb-2 border-b border-[#888888]">
+                <span className="text-xs font-bold text-[#555555]">نقدية الدرج</span>
+                <span className="text-xs font-mono font-bold text-[#222222]">٠٤</span>
               </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{(stats.drawerBalance || 0).toFixed(2)} <span className="text-sm font-medium text-slate-400">ج.م</span></h3>
-                <p className="text-xs text-slate-400 font-medium">السيولة الحالية بنقود الدرج</p>
+              <div className="text-right mt-3">
+                <h3 className="text-2xl font-black text-[#000000]">
+                  {(stats.drawerBalance || 0).toFixed(2)} <span className="text-xs font-bold text-[#555555]">ج.م</span>
+                </h3>
+                <span className="text-xs text-[#555555] font-semibold block mt-1">السيولة بختام الوردية</span>
               </div>
             </div>
 
-            {/* NEW STATS CARD 2: Today's sales count (عدد مبيعات اليوم) */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1" id="kpi-today-salesCount">
-               <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-700 border border-slate-100/60">
-                  <Receipt size={18} strokeWidth={1.5} />
-                </div>
-                <span className="text-xs font-semibold text-slate-500">
-                  مبيعات اليوم
-                </span>
-              </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{stats.todaySalesCount}</h3>
-                <p className="text-xs text-slate-400 font-medium">فاتورة مبيعات مسجلة اليوم</p>
-              </div>
-            </div>
-
-            {/* NEW STATS CARD 3: Today's returns count (عدد المرتجعات اليوم) */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden xl:col-span-1 bg-gradient-to-br from-red-50/20 to-transparent" id="kpi-today-returnsCount">
-              <div className="flex justify-between items-center">
-                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500 border border-red-100/60">
-                  <RotateCcw size={18} strokeWidth={1.5} />
-                </div>
-                <span className="text-xs font-semibold text-red-500">
-                  مرتجعات اليوم
-                </span>
-              </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-[#b07070] tracking-tight">{stats.todayReturnsCount}</h3>
-                <p className="text-xs text-slate-400 font-medium">عمليات إرجاع مسجلة اليوم</p>
-              </div>
-            </div>
-
-            {/* Stock Alerts KPI Card */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all flex flex-col gap-4 relative overflow-hidden cursor-pointer xl:col-span-1" id="kpi-lowstock" onClick={() => onNavigateToTab("items")}>
-              <div className="flex justify-between items-center">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center border ${stats.lowStockCount > 0 ? "bg-[#b07070]/10 text-[#b07070] border-[#b07070]/40" : "bg-slate-50 text-slate-700 border-slate-100/60"}`}>
-                  <AlertTriangle size={18} strokeWidth={1.5} />
-                </div>
-                <span className={`text-xs font-semibold ${stats.lowStockCount > 0 ? "text-[#b07070]" : "text-slate-500"}`}>
-                  نواقص المستودع
-                </span>
-              </div>
-              <div className="text-right">
-                <h3 className={`text-2xl font-bold tracking-tight ${stats.lowStockCount > 0 ? "text-[#b07070]" : "text-slate-900"}`}>{stats.lowStockCount}</h3>
-                <span className="text-xs text-slate-400 font-medium">صنف يحتاج لشراء فوري</span>
-              </div>
-            </div>
-            
           </div>
 
-          {/* SVG Chart and Top Products Block */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="dashboard-analytics-section">
-            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] lg:col-span-2" id="analytics-chart-container">
-              <div className="flex justify-between items-center mb-6">
+          {/* 12-COLUMN GRID: Chart & Top Selling Products */}
+          <div className="grid grid-cols-12 gap-4" id="dashboard-analytics-section">
+            
+            {/* Chart (Col 8) */}
+            <div className="col-span-12 lg:col-span-8 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="analytics-chart-container">
+              <div className="flex justify-between items-center border-b border-[#888888] pb-3 mb-3">
                 <div className="text-right">
-                  <h3 className="text-base font-semibold text-slate-900 tracking-tight">مؤشر التدفق المالي الأسبوعي</h3>
-                  <p className="text-xs text-slate-400 font-medium mt-1">مقارنة حركة مبيعات السوبرماركت اليومية ومشترياته المخزنية لآخر 7 أيام</p>
+                  <h3 className="text-sm font-extrabold text-[#000000]">التدفق المالي الأسبوعي</h3>
+                  <p className="text-xs text-[#555555] font-semibold mt-0.5">مقارنة حركة مبيعات ومشتريات المتجر</p>
                 </div>
-                <div className="flex gap-4 text-xs font-medium">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-900"></div>
-                    <span className="text-slate-500">المبيعات</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-300"></div>
-                    <span className="text-slate-500">المشتريات</span>
-                  </div>
+                <div className="flex gap-x-4 gap-y-2 text-xs font-bold text-[#222222]">
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-3 bg-[#222222] inline-block"></span> مبيعات</span>
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-3 bg-[#666666] inline-block"></span> مشتريات</span>
                 </div>
               </div>
 
-              {/* Recharts Chart Graphic */}
-              <div className="relative w-full h-64" id="custom-recharts-chart">
+              <div className="w-full h-60" id="custom-recharts-chart">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={stats.graphData}
-                    margin={{
-                      top: 10,
-                      right: 10,
-                      left: -20,
-                      bottom: 0,
-                    }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis 
-                      dataKey="label" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} 
-                      dy={10} 
-                    />
-                    <YAxis 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#64748b', fontSize: 10 }} 
-                    />
+                  <BarChart data={stats.graphData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="1 1" vertical={false} stroke="#888888" />
+                    <XAxis dataKey="label" axisLine={true} tickLine={false} tick={{ fill: '#222222', fontSize: 11, fontWeight: 'bold' }} dy={5} />
+                    <YAxis axisLine={true} tickLine={false} tick={{ fill: '#222222', fontSize: 11 }} />
                     <RechartsTooltip 
-                      cursor={{fill: '#f1f5f9'}}
+                      cursor={{fill: '#b8bcb2'}}
                       content={({ active, payload, label }) => {
                         if (active && payload && payload.length) {
-                          // payload[0] might be sales or purchases depending on order
                           const salesP = payload.find(p => p.dataKey === 'sales');
                           const purchasesP = payload.find(p => p.dataKey === 'purchases');
-                          
-                          // Look up the full date from the original data if available
                           const dataPoint = stats.graphData.find(d => d.label === label);
                           
                           return (
-                            <div className="bg-slate-950 text-white rounded-lg p-3 shadow-xl text-xs space-y-1.5 border border-slate-800 text-right" style={{direction: "rtl"}}>
-                              <p className="font-bold border-b border-slate-700 pb-1.5 mb-1.5">{dataPoint?.date || label}</p>
-                              {salesP && <div className="text-slate-100 flex items-center justify-between gap-4"><span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-400"></span>المبيعات:</span> <span className="font-mono">{Number(salesP.value).toFixed(2)} ج.م</span></div>}
-                              {purchasesP && <div className="text-slate-300 flex items-center justify-between gap-4"><span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-400"></span>المشتريات:</span> <span className="font-mono">{Number(purchasesP.value).toFixed(2)} ج.م</span></div>}
+                            <div className="bg-[#c3c6bb] text-[#000000] p-3 border border-[#222222] text-xs font-sans space-y-1 text-right" style={{direction: "rtl"}}>
+                              <p className="font-bold border-b border-[#888888] pb-1">{dataPoint?.date || label}</p>
+                              {salesP && <div className="flex justify-between gap-4"><span>المبيعات:</span> <span className="font-bold">{Number(salesP.value).toFixed(2)} ج.م</span></div>}
+                              {purchasesP && <div className="flex justify-between gap-4"><span>المشتريات:</span> <span className="font-bold">{Number(purchasesP.value).toFixed(2)} ج.م</span></div>}
                             </div>
                           );
                         }
                         return null;
                       }}
                     />
-                    <Bar dataKey="sales" name="المبيعات" fill="#0f172a" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                    <Bar dataKey="purchases" name="المشتريات" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                    <Bar dataKey="sales" name="المبيعات" fill="#222222" maxBarSize={32} />
+                    <Bar dataKey="purchases" name="المشتريات" fill="#666666" maxBarSize={32} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            {/* Top Products */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] flex flex-col justify-between animate-fade-in" id="top-selling-products">
+            {/* Top Products (Col 4) */}
+            <div className="col-span-12 lg:col-span-4 bg-[#c3c6bb] p-4 border border-[#888888] flex flex-col justify-between" id="top-selling-products">
               <div>
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                    <ShoppingBag size={18} className="text-slate-900" strokeWidth={1.5} />
-                    <span>الأكثر مبيعاً</span>
+                <div className="border-b border-[#888888] pb-3 mb-3">
+                  <h3 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
+                    <ShoppingBag size={16} strokeWidth={1.5} />
+                    <span>الأصناف الأكثر مبيعاً</span>
                   </h3>
                 </div>
 
                 {stats.topSelling && stats.topSelling.length > 0 ? (
-                  <div className="space-y-3" id="top-selling-list">
+                  <div className="space-y-2" id="top-selling-list">
                     {stats.topSelling.map((p, idx) => (
-                      <div key={idx} className="flex justify-between items-center group">
-                        <div className="text-right min-w-0 pr-2">
-                          <p className="text-sm font-semibold text-slate-800 truncate">{p.name}</p>
-                          <span className="text-[10px] text-slate-400 font-mono block mt-0.5">{p.barcode}</span>
+                      <div key={idx} className="flex justify-between items-center p-2.5 bg-[#b8bcb2] border border-[#888888] text-xs">
+                        <div className="text-right min-w-0 pr-1">
+                          <p className="font-bold text-[#000000] truncate">{p.name}</p>
+                          <span className="text-xs text-[#555555] font-mono block">{p.barcode}</span>
                         </div>
-                        <div className="text-left shrink-0 pl-2">
-                          <p className="text-sm text-slate-900 font-semibold">{p.total_sales.toFixed(1)} <span className="text-[10px] font-medium text-slate-400">ج.م</span></p>
-                          <p className="text-[10px] text-slate-400 font-medium">{p.total_qty} {p.unit}</p>
+                        <div className="text-left shrink-0 pl-1">
+                          <p className="font-bold text-[#000000]">{p.total_sales.toFixed(2)} ج.م</p>
+                          <p className="text-xs text-[#555555]">{p.total_qty} {p.unit}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="h-44 flex flex-col items-center justify-center text-center text-slate-400 gap-3">
-                    <ShoppingBag size={32} strokeWidth={1} />
-                    <p className="text-xs font-medium">لا توفر مبيعات بعد</p>
+                  <div className="h-36 flex flex-col items-center justify-center text-center text-[#555555] text-xs font-bold">
+                    لا توجد بيانات مبيعات مسجلة
                   </div>
                 )}
               </div>
 
-              {/* Shortcuts */}
-              <button
-                id="btn-nav-cashier"
-                onClick={() => onNavigateToTab("sales")}
-                className="w-full mt-6 bg-slate-900 hover:bg-slate-950 text-white font-medium py-3 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <ArrowUpLeft size={16} strokeWidth={2} />
-                <span>شاشة الكاشير السريع (F2)</span>
-              </button>
+              { (isAdmin || currentUser?.permissions?.includes("sales")) && (
+                <button
+                  id="btn-nav-cashier"
+                  onClick={() => onNavigateToTab("sales")}
+                  className="w-full mt-4 h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 cursor-pointer"
+                >
+                  <ArrowUpLeft size={16} strokeWidth={1.5} />
+                  <span>الذهاب لنقطة البيع الكاشير</span>
+                </button>
+              )}
             </div>
+
           </div>
         </div>
       ) : (
-        /* STATISTICS HIDDEN NOTICE FOR CASHIERS WITHOUT PERMISSION */
-        <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 animate-fade-in" id="dashboard-security-placeholder">
-          <div className="w-12 h-12 bg-slate-100 text-slate-900 rounded-full flex items-center justify-center mx-auto shadow-sm">
-            <Lock size={22} />
+        <div className="bg-[#c3c6bb] p-8 border border-[#222222] text-center space-y-3" id="dashboard-security-placeholder">
+          <div className="w-10 h-10 bg-[#222222] text-[#c3c6bb] flex items-center justify-center mx-auto">
+            <Lock size={16} strokeWidth={1.5} />
           </div>
-          <h3 className="text-sm font-bold text-slate-900">حماية الشاشة والبيانات المالية مفعلة</h3>
-          <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
-            تم إخفاء مؤشرات الأرباح، الشارتات، صيانة المشتريات والكميات الكلية تلقائياً من الشاشة الرئيسية لحسابك لعدم وجود صلاحية رؤية الإحصائيات المالية المتقدمة. استخدم أدوات الكاشير والتتبع المقيدة المتاحة بالأسفل لتسيير عملك بكل سهولة.
+          <h3 className="text-sm font-bold text-[#000000]">حماية البيانات المالية</h3>
+          <p className="text-xs text-[#555555] max-w-lg mx-auto leading-relaxed">
+            تم إخفاء مؤشرات الأرباح والشارتات المالية تلقائياً بناءً على صلاحيات الحساب.
           </p>
         </div>
       )}
 
-      {/* 3-4: FULL WIDTH NEWLY CREATED INVOICES REGISTER (WITH EDIT, DELETE AND SECURE RETURNS) */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.03)] space-y-6" id="recent-invoices-dashboard">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div className="text-right">
-            <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <Receipt size={18} className="text-slate-900" strokeWidth={1.5} />
-              <span>آخر الفواتير والمردودات</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-1 font-medium">
-              عرض العمليات المنشأة حديثاً. مبيعات كاشير غير محدودة، ومشتريات مخزنية مقيدة حسب صلاحية مستخدمك.
+      {/* RECENT INVOICES REGISTER TABLE */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] space-y-4" id="recent-invoices-dashboard">
+        
+        {/* Section Header & Controls */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-3 border-b border-[#888888]">
+          <div className="text-right space-y-1">
+            <div className="flex items-center gap-2">
+              <Receipt size={18} strokeWidth={1.5} className="text-[#000000]" />
+              <h3 className="text-sm font-extrabold text-[#000000]">
+                {datePreset === "all" ? "أحدث فواتير ومردودات النظام" : "فواتير ومردودات اليوم المسجلة"}
+              </h3>
+              <span className="bg-[#222222] text-[#c3c6bb] px-2 py-0.5 text-[11px] font-bold">
+                {datePreset === "all" ? "أحدث 100 فاتورة" : `التاريخ: ${selectedDate}`}
+              </span>
+            </div>
+            <p className="text-xs text-[#555555] font-semibold">
+              عرض شامل لكافة حركات البيع والشراء والمردودات المسجلة لليوم بالكامل
             </p>
           </div>
-          {canViewReports && (
-            <button
-              id="btn-all-reports-bottom"
-              onClick={() => onNavigateToTab("reports")}
-              className="text-xs font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 px-4 py-2 rounded-xl hover:bg-slate-50 transition-all text-right"
-            >
-              الأرشيف والتقارير الشاملة &larr;
-            </button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            {/* Quick Date Switchers */}
+            <div className="flex border border-[#888888] bg-[#b8bcb2] p-0.5">
+              <button
+                type="button"
+                onClick={() => handleDatePresetChange("today")}
+                className={`px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  datePreset === "today" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+                }`}
+              >
+                اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDatePresetChange("yesterday")}
+                className={`px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  datePreset === "yesterday" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+                }`}
+              >
+                أمس
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDatePresetChange("all")}
+                className={`px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  datePreset === "all" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+                }`}
+              >
+                الكل
+              </button>
+            </div>
+
+            {/* Custom Date Input */}
+            <div className="flex items-center gap-1 bg-[#b8bcb2] border border-[#888888] px-2 py-1">
+              <Calendar size={14} className="text-[#555555]" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => handleCustomDateChange(e.target.value)}
+                className="bg-transparent text-xs font-bold text-[#000000] focus:outline-none cursor-pointer"
+                title="اختيار تاريخ محدد"
+              />
+            </div>
+
+            {canViewReports && (
+              <button
+                id="btn-all-reports-bottom"
+                onClick={() => onNavigateToTab("reports")}
+                className="h-8 px-3 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <FileText size={14} />
+                <span>سجل الفواتير العام</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="overflow-x-auto scrollbar-none" id="recent-invoices-table">
-          <table className="w-full text-right text-sm min-w-[900px]">
+        {/* Daily Operations Financial Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 bg-[#b8bcb2] p-3 border border-[#888888]">
+          <div className="text-right">
+            <p className="text-[11px] text-[#555555] font-bold">إجمالي فواتير اليوم</p>
+            <p className="text-sm font-extrabold text-[#000000] mt-0.5">{dayStatsCalculations.totalInvoices} فاتورة</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-[#555555] font-bold">مبيعات اليوم ({dayStatsCalculations.salesCount})</p>
+            <p className="text-sm font-extrabold text-[#000000] mt-0.5">{dayStatsCalculations.salesTotal.toFixed(2)} ج.م</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-[#555555] font-bold">مشتريات اليوم ({dayStatsCalculations.purchasesCount})</p>
+            <p className="text-sm font-extrabold text-[#000000] mt-0.5">{dayStatsCalculations.purchasesTotal.toFixed(2)} ج.م</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-[#555555] font-bold">مردودات اليوم ({dayStatsCalculations.returnsCount})</p>
+            <p className="text-sm font-extrabold text-[#000000] mt-0.5">{dayStatsCalculations.returnsTotal.toFixed(2)} ج.م</p>
+          </div>
+          <div className="text-right col-span-2 sm:col-span-1 border-t sm:border-t-0 pt-2 sm:pt-0 border-[#888888]">
+            <p className="text-[11px] text-[#555555] font-bold">صافي دخل اليوم</p>
+            <p className="text-sm font-black text-[#000000] mt-0.5">{dayStatsCalculations.netCash.toFixed(2)} ج.م</p>
+          </div>
+        </div>
+
+        {/* Filter Pills & Live Search Input */}
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1 border border-[#888888] bg-[#b8bcb2] p-1">
+            <button
+              type="button"
+              onClick={() => setInvoiceTypeFilter("all")}
+              className={`px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                invoiceTypeFilter === "all" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+              }`}
+            >
+              الكل ({rawInvoices.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setInvoiceTypeFilter("sales")}
+              className={`px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                invoiceTypeFilter === "sales" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+              }`}
+            >
+              مبيعات ({rawInvoices.filter(i => i.type === "sales" && i.status !== "returned").length})
+            </button>
+            {canViewPurchasesInvoices && (
+              <button
+                type="button"
+                onClick={() => setInvoiceTypeFilter("purchases")}
+                className={`px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  invoiceTypeFilter === "purchases" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+                }`}
+              >
+                مشتريات ({rawInvoices.filter(i => i.type === "purchases").length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setInvoiceTypeFilter("returned")}
+              className={`px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                invoiceTypeFilter === "returned" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
+              }`}
+            >
+              المردودات ({rawInvoices.filter(i => i.status === "returned" || i.status === "partial_returned").length})
+            </button>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-sm">
+            <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555555]" />
+            <input
+              type="text"
+              placeholder="بحث برقم الفاتورة، العميل، المورد، الكاشير..."
+              value={invoiceSearch}
+              onChange={(e) => setInvoiceSearch(e.target.value)}
+              className="w-full h-8 bg-[#b8bcb2] border border-[#888888] pr-9 pl-3 text-right text-xs font-bold text-[#000000] placeholder-[#555555] focus:outline-none focus:border-[#222222]"
+            />
+            {invoiceSearch && (
+              <button
+                type="button"
+                onClick={() => setInvoiceSearch("")}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#555555] hover:text-[#000000]"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Invoices Table */}
+        <div className="overflow-x-auto border border-[#888888]" id="recent-invoices-table">
+          <table className="w-full text-right text-xs min-w-[850px]">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500 text-xs font-medium tracking-wide">
-                <th className="pb-3 pt-1 px-4 font-medium">رقم الفاتورة</th>
-                <th className="pb-3 pt-1 px-4 font-medium">المنشئ</th>
-                <th className="pb-3 pt-1 px-4 font-medium">النوع</th>
-                <th className="pb-3 pt-1 px-4 font-medium">الجهة</th>
-                <th className="pb-3 pt-1 px-4 font-medium">المصدر המالي</th>
-                <th className="pb-3 pt-1 px-4 font-medium text-left">قيمة الفاتورة</th>
-                <th className="pb-3 pt-1 px-4 font-medium text-center">الحالة</th>
-                <th className="pb-3 pt-1 px-4 font-medium text-center">الإجراءات</th>
+              <tr className="bg-[#222222] text-[#c3c6bb] font-bold h-9">
+                <th className="py-2 px-3 font-bold">رقم الفاتورة</th>
+                <th className="py-2 px-3 font-bold">المنشئ</th>
+                <th className="py-2 px-3 font-bold">النوع</th>
+                <th className="py-2 px-3 font-bold">الجهة (العميل / المورد)</th>
+                <th className="py-2 px-3 font-bold">المصدر المالي</th>
+                <th className="py-2 px-3 font-bold text-left">قيمة الفاتورة</th>
+                <th className="py-2 px-3 font-bold text-center">حالة السداد</th>
+                <th className="py-2 px-3 font-bold text-center">الحالة</th>
+                <th className="py-2 px-3 font-bold text-center">الإجراءات</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-[#888888]/40 text-[#000000] font-bold">
               {filteredInvoices.length > 0 ? (
                 filteredInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/50 transition-all group">
-                    <td className="py-4 px-4 font-medium font-mono text-slate-900 text-xs">{inv.invoice_number}</td>
-                    <td className="py-4 px-4 text-xs text-slate-600 font-medium">{inv.created_by || "الكاشير"}</td>
-                    <td className="py-4 px-4">
-                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-semibold ${inv.type === "sales" ? "bg-slate-100 text-slate-700" : "bg-slate-100 text-slate-600"}`}>
+                  <tr key={inv.id} className="hover:bg-[#b8bcb2] transition-colors">
+                    <td className="py-2.5 px-3 font-mono font-bold">{inv.invoice_number}</td>
+                    <td className="py-2.5 px-3">{inv.created_by || "الكاشير"}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 text-xs font-bold ${
+                        inv.type === "sales" ? "bg-[#222222] text-[#c3c6bb]" : "bg-[#555555] text-[#ffffff]"
+                      }`}>
                         {inv.type === "sales" ? "مبيعات" : "مشتريات"}
                       </span>
                     </td>
-                    <td className="py-4 px-4 font-semibold text-slate-900 text-xs truncate max-w-[140px]">{inv.customer_supplier_name}</td>
-                    <td className="py-4 px-4 text-slate-600 text-xs font-medium">
-                      {inv.payment_source === "cash_register" ? "الدرج" : "الخزنة"}
+                    <td className="py-2.5 px-3 truncate max-w-[150px]">{inv.customer_supplier_name || "نقدي"}</td>
+                    <td className="py-2.5 px-3">
+                      {inv.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}
                     </td>
-                    <td className="py-4 px-4 text-left font-semibold text-slate-900">{inv.total.toFixed(2)} <span className="text-[10px] text-slate-400">ج.م</span></td>
-                    <td className="py-4 px-4 text-center">
-                      {inv.status === "returned" ? (
-                        <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-600 border border-red-100/60 text-[10px] font-semibold px-2 py-0.5 rounded-md animate-pulse">
-                          <RotateCcw size={12} strokeWidth={1.5} />
-                          <span>مرتجعة بالكامل</span>
+                    <td className="py-2.5 px-3 text-left font-black">{inv.total.toFixed(2)} ج.م</td>
+                    <td className="py-2.5 px-3 text-center">
+                      {(inv.remaining || 0) > 0 ? (
+                        <span className="text-[11px] font-bold text-[#000000] bg-[#b8bcb2] px-1.5 py-0.5 border border-[#888888]">
+                          متبقي {inv.remaining.toFixed(2)}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center text-slate-500 text-[10px] font-medium border border-slate-200 px-2.5 py-0.5 rounded-md">
-                          نشطة
-                        </span>
+                        <span className="text-[11px] font-bold text-[#000000]">مسدد بالكامل</span>
                       )}
                     </td>
-                    <td className="py-4 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5 transition-opacity">
+                    <td className="py-2.5 px-3 text-center">
+                      {inv.status === "returned" ? (
+                        <span className="text-xs font-bold text-[#555555] bg-[#b8bcb2] px-2 py-0.5 border border-[#888888]">
+                          مرتجع كلي
+                        </span>
+                      ) : inv.status === "partial_returned" ? (
+                        <span className="text-xs font-bold text-[#000000] bg-[#b8bcb2] px-2 py-0.5 border border-[#888888]">
+                          مرتجع جزئي
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold text-[#000000]">معتمدة</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <div className="flex items-center justify-center gap-1">
                         
-                        {/* 1. VIEW DETAILED ITEMS (Eye) */}
                         <button
                           id={`btn-view-inv-${inv.id}`}
                           onClick={() => handleViewInvoice(inv)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
-                          title="عرض الأصناف التفصيلية والمنتجات للفاتورة"
+                          className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] transition-colors cursor-pointer"
+                          title="عرض أصناف ومحتويات الفاتورة"
                         >
                           <Eye size={14} strokeWidth={1.5} />
                         </button>
 
-                        {/* 2. EDIT BUTTON (Saves Meta) - controlled by permission edit_invoice */}
                         {canEditInvoice ? (
                           <button
                             id={`btn-edit-inv-${inv.id}`}
@@ -640,67 +803,49 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                               setEditPaid(inv.paid);
                               setEditRemaining(inv.remaining);
                             }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
-                            title="تعديل تفاصيل الفاتورة وقيمة الدفع"
+                            className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] transition-colors cursor-pointer"
+                            title="تعديل الفاتورة"
                           >
                             <Edit size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
-                          <button
-                            disabled
-                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
-                            title="تحتاج لصلاحية تعديل الفواتير"
-                          >
-                            <Lock size={12} strokeWidth={1.5} />
-                          </button>
+                          <span className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] text-[#888888] border border-[#888888] cursor-not-allowed">
+                            <Lock size={14} strokeWidth={1.5} />
+                          </span>
                         )}
 
-                        {/* 3. RETURN / REFUND BUTTON - controlled by permission return_invoice */}
                         {canReturnInvoice ? (
                           <button
                             id={`btn-return-inv-${inv.id}`}
                             onClick={() => setReturnInvoice(inv)}
                             disabled={inv.status === "returned"}
-                            className={`p-1.5 rounded-lg border transition-all cursor-pointer shadow-sm ${
-                              inv.status === "returned" 
-                                ? "text-slate-300 bg-slate-50 border-slate-100 cursor-not-allowed" 
-                                : "text-slate-500 hover:text-slate-900 bg-white border-slate-200"
-                            }`}
-                            title="إجراء مرتجع مالي بضاعة واستعادة قيم الخزائن"
+                            className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] transition-colors cursor-pointer disabled:opacity-30"
+                            title="مرتجع الفاتورة"
                           >
                             <RotateCcw size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
-                          <button
-                            disabled
-                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
-                            title="تحتاج لصلاحية مرتجع الفواتير"
-                          >
-                            <Lock size={12} strokeWidth={1.5} />
-                          </button>
+                          <span className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] text-[#888888] border border-[#888888] cursor-not-allowed">
+                            <Lock size={14} strokeWidth={1.5} />
+                          </span>
                         )}
 
-                        {/* 4. DELETE BUTTON - controlled by permission delete_invoice */}
-                        {canDeleteInvoice ? (
+                        {canDeleteInvoice && inv.type === 'purchases' ? (
                           <button
                             id={`btn-delete-inv-${inv.id}`}
                             onClick={() => {
                               setDeleteId(inv.id || null);
                               setDeleteInvoiceNumber(inv.invoice_number);
                             }}
-                            className="p-1.5 rounded-lg text-red-500 hover:text-red-600 bg-white border border-slate-200 shadow-sm transition-all cursor-pointer"
-                            title="إلغاء وحذف الفاتورة نهائياً مع استعادة المخزن تزامناً"
+                            className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] transition-colors cursor-pointer"
+                            title="حذف الفاتورة"
                           >
                             <Trash2 size={14} strokeWidth={1.5} />
                           </button>
                         ) : (
-                          <button
-                            disabled
-                            className="p-1.5 rounded-lg text-slate-300 bg-slate-50 border border-slate-100 cursor-not-allowed"
-                            title="تحتاج لصلاحية حذف الفواتير"
-                          >
-                            <Lock size={12} strokeWidth={1.5} />
-                          </button>
+                          <span className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] text-[#888888] border border-[#888888] cursor-not-allowed">
+                            <Lock size={14} strokeWidth={1.5} />
+                          </span>
                         )}
 
                       </div>
@@ -709,8 +854,8 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-700 font-bold">
-                    لا يوجد فواتير منشأة تطابق صلاحيات عرضك حالياً.
+                  <td colSpan={9} className="py-8 text-center text-[#555555] font-bold">
+                    لا توجد فواتير أو حركات مسجلة لهذا التاريخ
                   </td>
                 </tr>
               )}
@@ -719,143 +864,150 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
         </div>
       </div>
 
-      {/* VIEW RECEIPT ITEMS MODAL */}
+      {/* VIEW RECEIPT MODAL */}
       {viewInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-invoice-receipt">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 shadow-xl relative space-y-5 max-h-[90vh] flex flex-col">
-            
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50" id="modal-invoice-receipt">
+          <div className="bg-[#c3c6bb] max-w-lg w-full p-6 border border-[#222222] relative space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center border-b border-[#888888] pb-3 shrink-0">
               <div className="text-right">
-                <h4 className="text-sm font-black text-slate-900">سند الفاتورة رقم: {viewInvoice.invoice_number}</h4>
-                <p className="text-[10px] text-slate-700 font-bold">تاريخ المعاملة: {viewInvoice.date}</p>
+                <h4 className="text-sm font-extrabold text-[#000000]">تفاصيل الفاتورة: {viewInvoice.invoice_number}</h4>
+                <p className="text-xs text-[#555555] font-mono">التاريخ: {viewInvoice.date}</p>
               </div>
               <button
                 onClick={() => setViewInvoice(null)}
-                className="p-1.5 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-750 cursor-pointer font-bold"
+                className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="text-xs space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-right font-medium">
-              <div className="grid grid-cols-2 gap-2">
-                <div><span className="text-slate-750 font-bold">منشئ السند:</span> <span className="font-extrabold text-slate-900">{viewInvoice.created_by || "الكاشير"}</span></div>
-                <div><span className="text-slate-750 font-bold">طريقة الدفع:</span> <span className="text-slate-900 font-extrabold">{viewInvoice.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}</span></div>
+            <div className="text-xs space-y-2 bg-[#b8bcb2] p-3 border border-[#888888] text-right">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 font-bold">
+                <div><span className="text-[#555555]">منشئ السند:</span> <span className="text-[#000000]">{viewInvoice.created_by || "الكاشير"}</span></div>
+                <div><span className="text-[#555555]">طريقة الدفع:</span> <span className="text-[#000000]">{viewInvoice.payment_source === "cash_register" ? "درج الكاشير" : "الخزنة الرئيسية"}</span></div>
               </div>
-              <div className="grid grid-cols-2 gap-2 pb-1 border-t border-slate-250 pt-1.5">
-                <div><span className="text-slate-750 font-bold">النوع:</span> <span className="font-bold text-slate-900">{viewInvoice.type === "sales" ? "مبيعات" : "مشتريات"}</span></div>
-                <div><span className="text-slate-750 font-bold">الطرف الثالث:</span> <span className="font-bold text-slate-900">{viewInvoice.customer_supplier_name}</span></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-[#888888] font-bold">
+                <div><span className="text-[#555555]">النوع:</span> <span className="text-[#000000]">{viewInvoice.type === "sales" ? "مبيعات" : "مشتريات"}</span></div>
+                <div><span className="text-[#555555]">الجهة:</span> <span className="text-[#000000]">{viewInvoice.customer_supplier_name || "نقدي"}</span></div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-[#888888] font-bold">
+                <div><span className="text-[#555555]">المدفوع:</span> <span className="text-[#000000]">{viewInvoice.paid?.toFixed(2) || "0.00"} ج.م</span></div>
+                <div><span className="text-[#555555]">المتبقي:</span> <span className="text-[#000000]">{viewInvoice.remaining?.toFixed(2) || "0.00"} ج.م</span></div>
               </div>
             </div>
 
             <div className="space-y-2 flex-1 min-h-0 flex flex-col">
-              <p className="text-[10px] font-black text-slate-805 text-right shrink-0">أصناف الفاتورة:</p>
-              
+              <p className="text-xs font-bold text-[#000000] text-right shrink-0">قائمة الأصناف والمحتويات:</p>
               {loadingItems ? (
-                <div className="py-8 text-center text-slate-750 text-xs font-bold animate-pulse shrink-0">جاري تحميل أصناف الفاتورة بآلية أمنة...</div>
+                <div className="py-6 text-center text-[#555555] text-xs font-bold">جاري تحميل محتويات الفاتورة...</div>
               ) : viewInvoiceItems.length > 0 ? (
-                <div className="flex-1 overflow-y-auto min-h-[100px] border border-slate-200 rounded-xl divide-y divide-slate-100 text-right text-xs scrollbar-none">
+                <div className="flex-1 overflow-y-auto min-h-[100px] border border-[#888888] divide-y divide-[#888888]/40 text-right text-xs">
                   {viewInvoiceItems.map((item, id) => (
-                    <div key={id} className="p-2.5 flex justify-between items-center hover:bg-slate-50">
+                    <div key={id} className="p-2.5 flex justify-between items-center bg-[#c3c6bb]">
                       <div>
-                        <p className="font-bold text-slate-950">{item.name}</p>
-                        <p className="text-[10px] text-slate-755 font-mono font-bold">{item.barcode}</p>
+                        <p className="font-bold text-[#000000]">{item.name}</p>
+                        <p className="text-xs text-[#555555] font-mono">{item.barcode}</p>
                       </div>
-                      <div className="text-left font-semibold text-slate-900">
-                        <p>{item.quantity} {item.unit} &times; {item.price.toFixed(2)} ج.م</p>
-                        <p className="text-slate-950 font-black">{item.total.toFixed(2)} ج.م</p>
+                      <div className="text-left font-bold text-[#000000]">
+                        <p className="text-xs text-[#555555]">{item.quantity} {item.unit} &times; {item.price.toFixed(2)} ج.م</p>
+                        <p className="text-[#000000]">{item.total.toFixed(2)} ج.م</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-center py-6 text-slate-700 font-black text-xs">لا توجد أصناف مسجلة في هذه الفاتورة.</p>
+                <p className="text-center py-6 text-[#555555] text-xs font-bold">لا توجد أصناف مسجلة في هذه الفاتورة</p>
               )}
             </div>
 
-            <div className="border-t border-slate-100 pt-4 text-xs space-y-2 text-right shrink-0">
-              <div className="flex justify-between font-semibold">
-                <span className="text-slate-800 font-bold">المجموع الفرعي:</span>
-                <span className="text-slate-900 font-bold">{viewInvoice.subtotal?.toFixed(2) || viewInvoice.total.toFixed(2)} ج.م</span>
+            <div className="border-t border-[#888888] pt-3 text-xs space-y-1 text-right shrink-0 font-bold">
+              <div className="flex justify-between">
+                <span className="text-[#555555]">المجموع الفرعي:</span>
+                <span className="text-[#000000]">{viewInvoice.subtotal?.toFixed(2) || viewInvoice.total.toFixed(2)} ج.م</span>
               </div>
-              <div className="flex justify-between text-slate-800 font-bold text-[11px]">
-                <span>الخصومات والضرائب:</span>
-                <span className="text-slate-905">خصم: {viewInvoice.discount?.toFixed(2) || 0} ج.م / ضريبة: {viewInvoice.tax?.toFixed(2) || 0} ج.م</span>
-              </div>
-              <div className="flex justify-between font-extrabold text-sm border-t border-slate-100 pt-2 text-slate-950">
-                <span>المبلغ الإجمالي المطلق:</span>
+              {viewInvoice.discount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#555555]">الخصم:</span>
+                  <span className="text-[#000000]">{viewInvoice.discount.toFixed(2)} ج.م</span>
+                </div>
+              )}
+              {viewInvoice.tax > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#555555]">الضريبة:</span>
+                  <span className="text-[#000000]">{viewInvoice.tax.toFixed(2)} ج.م</span>
+                </div>
+              )}
+              <div className="flex justify-between font-black text-sm border-t border-[#888888] pt-1 text-[#000000]">
+                <span>المبلغ الإجمالي النهائي:</span>
                 <span>{viewInvoice.total.toFixed(2)} ج.م</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>المدفوع كاش: {viewInvoice.paid?.toFixed(2)} ج.م</span>
-                <span className={viewInvoice.remaining > 0 ? "text-red-650 font-bold" : "text-green-700 font-bold"}>
-                  المتبقي: {viewInvoice.remaining?.toFixed(2)} ج.م
-                </span>
               </div>
             </div>
 
-            <button
-              onClick={() => setViewInvoice(null)}
-              className="w-full bg-slate-900 hover:bg-slate-950 text-white font-medium py-2.5 rounded-xl text-sm transition-all cursor-pointer text-center shrink-0"
-            >
-              إغلاق نافذة السند
-            </button>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 h-9 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Printer size={14} />
+                <span>طباعة السند</span>
+              </button>
+              <button
+                onClick={() => setViewInvoice(null)}
+                className="flex-1 h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer text-center"
+              >
+                إغلاق
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* EDIT INVOICE MODAL */}
       {editInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-edit-invoice">
-          <form onSubmit={handleSaveEditInvoice} className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200 shadow-xl relative space-y-4 max-h-[90vh] overflow-y-auto scrollbar-none">
-            
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-              <h4 className="text-sm font-black text-slate-950 flex items-center gap-1.5">
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50" id="modal-edit-invoice">
+          <form onSubmit={handleSaveEditInvoice} className="bg-[#c3c6bb] max-w-md w-full p-6 border border-[#222222] relative space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-[#888888] pb-3">
+              <h4 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
                 <Edit size={16} />
-                <span>صيانة وتعديل قيم الفاتورة رقم: {editInvoice.invoice_number}</span>
+                <span>تعديل بيانات الفاتورة: {editInvoice.invoice_number}</span>
               </h4>
               <button
                 type="button"
                 onClick={() => setEditInvoice(null)}
-                className="p-1.5 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="space-y-3 text-right text-xs">
-              
+            <div className="space-y-4 text-right text-xs font-bold">
               <div>
-                <label className="block text-slate-800 font-extrabold mb-1">اسم العميل / الجهة الموردة:</label>
+                <label className="block text-[#000000] mb-1">اسم العميل / الجهة الموردة:</label>
                 <input
                   type="text"
                   required
                   value={editCustomerName}
                   onChange={(e) => setEditCustomerName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-800 font-extrabold mb-1">المصدر والوعاء المالي للفاتورة:</label>
+                <label className="block text-[#000000] mb-1">المصدر والوعاء المالي للفاتورة:</label>
                 <select
                   value={editPaymentSource}
                   onChange={(e: any) => setEditPaymentSource(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                 >
                   <option value="cash_register">درج الكاشير الحالي</option>
-                  <option value="main_safe">الخزينة الاستراتيجية الكبرى</option>
+                  <option value="main_safe">الخزينة الرئيسية</option>
                 </select>
               </div>
 
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex justify-between items-center mb-1">
-                <span className="font-bold text-slate-800">المبلغ الإجمالي الأصلي للفاتورة:</span>
-                <span className="font-black text-slate-950">{editInvoice.total.toFixed(2)} ج.م</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                 <div>
-                  <label className="block text-slate-800 font-extrabold mb-1">المبلغ المدفوع (ج.م):</label>
+                  <label className="block text-[#000000] mb-1">المبلغ المدفوع (ج.م):</label>
                   <input
                     type="number"
                     step="0.01"
@@ -866,140 +1018,139 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                       setEditPaid(val);
                       setEditRemaining(Math.max(0, editInvoice.total - val));
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold focus:ring-2 focus:ring-slate-950/20 text-xs focus:outline-none font-bold text-slate-900"
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
                   />
+                  <div className="flex gap-1 mt-1">
+                    <button type="button" onClick={() => { setEditPaid(editInvoice.total); setEditRemaining(0); }} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                    <button type="button" onClick={() => { setEditPaid(50); setEditRemaining(Math.max(0, editInvoice.total - 50)); }} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
+                    <button type="button" onClick={() => { setEditPaid(100); setEditRemaining(Math.max(0, editInvoice.total - 100)); }} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
+                    <button type="button" onClick={() => { setEditPaid(200); setEditRemaining(Math.max(0, editInvoice.total - 200)); }} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-extrabold mb-1">المبلغ المتبقي (تلقائي):</label>
+                  <label className="block text-[#000000] mb-1">المبلغ المتبقي:</label>
                   <input
                     type="number"
                     disabled
                     value={editRemaining.toFixed(2)}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-center font-bold text-xs text-slate-900 focus:outline-none font-bold"
+                    className="w-full h-9 bg-[#b8bcb2]/60 border border-[#888888] px-3 text-center font-bold text-xs text-[#000000]"
                   />
                 </div>
               </div>
-
-              <p className="text-[10px] text-red-650 font-semibold bg-red-50 p-2 rounded-lg">
-                * تنبيه أمني: تعديل الفواتير بعد كتابتها يغير توازنات الخزنة والدرج بتقرير الأرباح السنوي فوراً، وسيتم تسجيل التعديل والموظف المسؤول بالكامل باللوج.
-              </p>
             </div>
 
-            <div className="flex gap-2.5 pt-3">
+            <div className="flex gap-x-4 gap-y-2 pt-2">
               <button
                 type="submit"
                 id="btn-confirm-edit-invoice-modal"
-                className="flex-1 bg-slate-950 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer text-center"
+                className="flex-1 h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer text-center"
               >
-                تحديث وحفظ السند
+                حفظ التعديلات
               </button>
               <button
                 type="button"
                 onClick={() => setEditInvoice(null)}
-                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer text-center"
+                className="flex-1 h-9 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs transition-colors cursor-pointer text-center"
               >
-                إلغاء التعديل
+                إلغاء
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* SECURITY DELETE CONFIRM MODAL */}
+      {/* DELETE CONFIRM MODAL */}
       {deleteId && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-delete-confirm">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 shadow-xl space-y-4 text-center max-h-[90vh] overflow-y-auto scrollbar-none">
-            
-            <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
-              <Trash2 size={22} />
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50" id="modal-delete-confirm">
+          <div className="bg-[#c3c6bb] max-w-sm w-full p-6 border border-[#222222] space-y-4 text-center">
+            <div className="w-10 h-10 bg-[#222222] text-[#c3c6bb] flex items-center justify-center mx-auto">
+              <Trash2 size={18} />
             </div>
 
             <div className="space-y-1">
-              <h4 className="text-sm font-black text-slate-950">هل تريد إلغاء وحذف الفاتورة رقم {deleteInvoiceNumber}؟</h4>
-              <p className="text-[11px] text-slate-800 max-w-md mx-auto leading-relaxed font-semibold">
-                إن حذف هذه الفاتورة سيعمل على **تصفير مبيعاتها بشكل كامل في الخزنة المخصصة** واسترجاع/خصم كميات الأصناف المودعة بالفاتورة إلى مستويات مخزن المستودع كتعويض تلقائياً لمنع التلاعب المالي من الكاشير.
+              <h4 className="text-sm font-extrabold text-[#000000]">تأكيد حذف الفاتورة ({deleteInvoiceNumber})</h4>
+              <p className="text-xs text-[#555555] font-semibold">
+                سيتم استرجاع كميات البضائع للمخزن وتوثيق العملية.
               </p>
             </div>
 
-            <div className="flex gap-2.5 pt-2">
+            <div className="flex gap-x-4 gap-y-2 pt-2">
               <button
                 onClick={handleDeleteInvoice}
                 id="btn-confirm-delete-action"
-                className="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer"
+                className="flex-1 h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer"
               >
-                تأكيد الحذف والأرصدة
+                تأكيد الحذف
               </button>
               <button
                 onClick={() => setDeleteId(null)}
-                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition-all cursor-pointer"
+                className="flex-1 h-9 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs transition-colors cursor-pointer"
               >
-                إلغاء وتراجع
+                تراجع
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* HIGH-SECURITY RETURN CONFIRM MODAL */}
+      {/* RETURN CONFIRM MODAL */}
       {returnInvoice && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 sm:p-6 z-50 animate-fade-in" id="modal-return-confirm" style={{ direction: "rtl" }}>
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 shadow-xl space-y-4 text-center max-h-[90vh] overflow-y-auto scrollbar-none">
-            
-            <div className="w-12 h-12 bg-yellow-50 text-yellow-605 rounded-full flex items-center justify-center mx-auto shadow-sm">
-              <RotateCcw size={22} className="text-yellow-700" />
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50" id="modal-return-confirm" style={{ direction: "rtl" }}>
+          <div className="bg-[#c3c6bb] max-w-lg w-full p-6 border border-[#222222] space-y-4 text-center max-h-[90vh] overflow-y-auto">
+            <div className="w-10 h-10 bg-[#222222] text-[#c3c6bb] flex items-center justify-center mx-auto">
+              <RotateCcw size={18} />
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-sm font-black text-slate-950">إجراء مرتجع مالي على الفاتورة: ({returnInvoice.invoice_number})</h4>
+              <h4 className="text-sm font-extrabold text-[#000000]">معالجة مرتجع الفاتورة ({returnInvoice.invoice_number})</h4>
               
-              {/* Tabs for Return type selection */}
-              <div className="flex bg-slate-100 p-1 rounded-xl">
+              <div className="flex border border-[#888888] bg-[#b8bcb2] p-1 gap-1">
                 <button
                   type="button"
                   onClick={() => setReturnType("partial")}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                    returnType === "partial" ? "bg-white text-slate-950 shadow-xs" : "text-slate-500 hover:text-slate-950"
+                  className={`flex-1 h-8 text-xs font-bold transition-all ${
+                    returnType === "partial" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
                   }`}
                 >
-                  مرتجع جزئي (أصناف محددة)
+                  مرتجع جزئي
                 </button>
                 <button
                   type="button"
                   onClick={() => setReturnType("full")}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                    returnType === "full" ? "bg-white text-slate-950 shadow-xs" : "text-slate-500 hover:text-slate-950"
+                  className={`flex-1 h-8 text-xs font-bold transition-all ${
+                    returnType === "full" ? "bg-[#222222] text-[#c3c6bb]" : "text-[#222222] hover:bg-[#c3c6bb]"
                   }`}
                 >
-                  مرتجع كلي (شامل للفاتورة)
+                  مرتجع كلي
                 </button>
               </div>
             </div>
 
             {returnType === "partial" ? (
-              <div className="space-y-3 text-right">
-                <p className="text-[11px] text-slate-800 leading-relaxed font-semibold">
-                  الرجاء تحديد كميات المواد التي يرغب العميل في إرجاعها للمخزن. سيقوم النظام بحساب التغيرات الضريبية ونسب الخصم وإعادتها فورياً لدرج الكاشير المالي.
+              <div className="space-y-2 text-right">
+                <p className="text-xs text-[#555555] font-semibold">
+                  حدد كميات المواد المراد إرجاعها للمخزن.
                 </p>
 
                 {loadingReturnDetails ? (
-                  <div className="text-center py-6 text-xs text-slate-700 animate-pulse font-bold">
-                    جاري تحميل تفاصيل الفاتورة والأصناف المقيدة...
+                  <div className="text-center py-4 text-xs text-[#555555] font-bold">
+                    جاري تحميل تفاصيل الأصناف...
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-52 overflow-y-auto border border-slate-100 rounded-2xl p-3 bg-slate-50">
+                  <div className="space-y-2 max-h-48 overflow-y-auto border border-[#888888] p-3 bg-[#b8bcb2]">
                     {returnInvoiceDetails?.items && returnInvoiceDetails.items.length > 0 ? (
                       returnInvoiceDetails.items.map((item: any) => {
                         const remaining = item.quantity - (item.returned_quantity || 0);
                         return (
-                          <div key={item.id} className="flex justify-between items-center border-b border-white pb-2 last:border-0 last:pb-0">
+                          <div key={item.id} className="flex justify-between items-center border-b border-[#888888]/40 pb-2 last:border-0 last:pb-0">
                             <div>
-                              <p className="text-xs font-black text-slate-800">{item.name}</p>
-                              <p className="text-[10px] text-slate-700 font-bold">
-                                كمية الفاتورة: {item.quantity} {item.unit} | استرجع سابقاً: {item.returned_quantity || 0}
+                              <p className="text-xs font-bold text-[#000000]">{item.name}</p>
+                              <p className="text-xs text-[#555555]">
+                                الكمية: {item.quantity} {item.unit}
                               </p>
                             </div>
                             
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1">
                               {remaining > 0 ? (
                                 <>
                                   <button
@@ -1011,11 +1162,11 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                                         [item.id]: Math.max(0, (returnQuantities[item.id] || 0) - 1)
                                       })
                                     }
-                                    className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 transition-all font-bold flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                    className="w-6 h-6 bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs flex items-center justify-center cursor-pointer disabled:opacity-30"
                                   >
                                     -
                                   </button>
-                                  <span className="text-xs font-black w-8 text-center text-slate-900">
+                                  <span className="text-xs font-bold w-6 text-center text-[#000000]">
                                     {returnQuantities[item.id] || 0}
                                   </span>
                                   <button
@@ -1027,14 +1178,14 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                                         [item.id]: Math.min(remaining, (returnQuantities[item.id] || 0) + 1)
                                       })
                                     }
-                                    className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 transition-all font-bold flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                    className="w-6 h-6 bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs flex items-center justify-center cursor-pointer disabled:opacity-30"
                                   >
                                     +
                                   </button>
                                 </>
                               ) : (
-                                <span className="text-[10px] text-red-500 font-bold bg-red-50 py-1 px-2.5 rounded-lg animate-fade-in">
-                                  تم الإرجاع كاملاً
+                                <span className="text-xs text-[#555555] font-bold">
+                                  تم الإرجاع بالكامل
                                 </span>
                               )}
                             </div>
@@ -1042,41 +1193,32 @@ export default function Dashboard({ onNavigateToTab, currentUser }: DashboardPro
                         );
                       })
                     ) : (
-                      <p className="text-center py-2 text-[11px] text-slate-700 font-bold">لا يوجد أصناف في هذه الفاتورة.</p>
+                      <p className="text-center py-2 text-xs text-[#555555] font-bold">لا توجد أصناف في هذه الفاتورة</p>
                     )}
                   </div>
                 )}
               </div>
             ) : (
-              <div className="space-y-1">
-                <p className="text-[11px] text-slate-800 max-w-md mx-auto leading-relaxed font-semibold animate-none">
-                  سيتم **إلغاء مبيعات الفاتورة بالكامل في الخزنة كأثر رجعي بقيمة {returnInvoice.total.toFixed(2)} ج.م** من {returnInvoice.payment_source === "cash_register" ? "درج الكاشير الحالي" : "الخزنة الميدانية"}. وستتم إعادة كافة الأصناف المتبقية لمستويات المخزون بالدكان تلقائياً.
+              <div className="space-y-1 text-right text-xs font-bold">
+                <p className="text-xs text-[#555555]">
+                  سيتم إلغاء الفاتورة بالكامل بقيمة <span className="text-[#000000]">{returnInvoice.total.toFixed(2)} ج.م</span>.
                 </p>
-                <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-xl text-xs space-y-1 text-right max-h-32 overflow-y-auto">
-                  <span className="font-bold text-[10px] text-slate-850">تفاصيل السند المسترجع بالكامل:</span>
-                  <p className="font-bold text-slate-700">&bull; القيمة الكلية: {returnInvoice.total} ج.م</p>
-                  <p className="font-bold text-slate-700">&bull; الموظف المسؤول: {returnInvoice.created_by}</p>
-                </div>
               </div>
             )}
 
-            <p className="text-[10px] text-yellow-700 bg-yellow-50 rounded-lg p-2 font-semibold text-right leading-relaxed animate-pulse">
-              * مراقبة أمنية: إذا كان منفذ طلب المرتجع هو الكاشير، سيظهر للسوبرفايزر في السجل تنبيه فوري باللون الأحمر للرقابة والتدقيق لمنع التلاعب بالعمولات.
-            </p>
-
-            <div className="flex gap-2.5 pt-2">
+            <div className="flex gap-x-4 gap-y-2 pt-2">
               <button
                 onClick={handleReturnInvoice}
                 id="btn-confirm-return-action"
-                className="flex-1 bg-slate-950 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition-colors cursor-pointer shadow-md shadow-slate-950/20"
+                className="flex-1 h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer"
               >
-                تأكيد المرتجع المالي
+                تأكيد المرتجع
               </button>
               <button
                 onClick={() => setReturnInvoice(null)}
-                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+                className="flex-1 h-9 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-[#000000] font-bold text-xs transition-colors cursor-pointer"
               >
-                إلغاء المعاملة
+                إلغاء
               </button>
             </div>
           </div>
