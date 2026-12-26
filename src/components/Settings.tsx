@@ -2,22 +2,18 @@ import React, { useEffect, useState } from "react";
 import {
   Settings as SettingsIcon,
   Store,
-  Phone,
-  MapPin,
   Percent,
-  Coins,
-  FileText,
   Save,
   CheckCircle,
   AlertTriangle,
   RotateCcw,
-  Sparkles,
   Users,
-  Plus,
   Trash2,
   Edit,
-  Scale,
-  Briefcase
+  Database,
+  Download,
+  HardDrive,
+  FileJson
 } from "lucide-react";
 import { User } from "../types";
 
@@ -30,7 +26,7 @@ export default function Settings({ currentUser }: SettingsProps) {
     market_name: "",
     market_phone: "",
     market_address: "",
-    tax_rate: "14",
+    tax_rate: "0",
     currency: "ج.م",
     receipt_footer: ""
   });
@@ -55,13 +51,13 @@ export default function Settings({ currentUser }: SettingsProps) {
     setError("");
     try {
       const response = await fetch("/api/settings");
-      if (!response.ok) throw new Error("فشلت الشبكة في تحميل الإعدادات الأساسية.");
+      if (!response.ok) throw new Error("فشلت الشبكة في تحميل الإعدادات.");
       const data = await response.json();
       setSettings({
         market_name: data.market_name || "",
         market_phone: data.market_phone || "",
         market_address: data.market_address || "",
-        tax_rate: data.tax_rate || "14",
+        tax_rate: data.tax_rate || "0",
         currency: data.currency || "ج.م",
         receipt_footer: data.receipt_footer || ""
       });
@@ -77,11 +73,11 @@ export default function Settings({ currentUser }: SettingsProps) {
     setPartnersError("");
     try {
       const response = await fetch("/api/partners");
-      if (!response.ok) throw new Error("فشل تحميل قائمة الشركاء المسجلين.");
+      if (!response.ok) throw new Error("فشل تحميل قائمة الشركاء.");
       const list = await response.json();
       setPartners(list);
     } catch (err: any) {
-      setPartnersError(err.message || "حدث خطأ أثناء جلب قائمة الشركاء من مخرجات الخادم.");
+      setPartnersError(err.message || "حدث خطأ أثناء جلب بيانات الشركاء.");
     } finally {
       setPartnersLoading(false);
     }
@@ -95,11 +91,11 @@ export default function Settings({ currentUser }: SettingsProps) {
   const handleSavePartner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) {
-      setPartnersError("عذراً، هذه الخاصية مسموحة فقط لمدراء النظام.");
+      setPartnersError("عذراً، هذه الخاصية مسموحة فقط للمدير العام.");
       return;
     }
     if (!partnerForm.name.trim()) {
-      setPartnersError("يرجى كتابة اسم الشريك الاستثماري.");
+      setPartnersError("يرجى كتابة اسم الشريك.");
       return;
     }
 
@@ -124,10 +120,10 @@ export default function Settings({ currentUser }: SettingsProps) {
 
       if (!response.ok) {
         const errData = await response.json();
-        throw new Error(errData.error || "فشل إرسال البيانات المحدثة لقاعدة البيانات.");
+        throw new Error(errData.error || "فشل حفظ الشريك.");
       }
 
-      setPartnersSuccess(isEdit ? "تم حفظ وتعميم تعديلات الشريك بنجاح تواصل!" : "تم تسجيل الشريك الاستثماري الجديد وتثبيت حصته بنجاح!");
+      setPartnersSuccess(isEdit ? "تم تحديث بيانات الشريك بنجاح." : "تم تسجيل الشريك الجديد بنجاح.");
       setPartnerForm({ id: 0, name: "", fixed_profit_percentage: 0, purchase_percentage: 0 });
       fetchPartners();
     } catch (err: any) {
@@ -139,10 +135,10 @@ export default function Settings({ currentUser }: SettingsProps) {
 
   const handleDeletePartner = async (id: number) => {
     if (!isAdmin) {
-      setPartnersError("عذراً، هذه الإجراءات خاصة بمدير النظام فقط.");
+      setPartnersError("عذراً، هذه الخاصية مسموحة فقط للمدير العام.");
       return;
     }
-    if (!window.confirm("هل أنت متأكد من حذف هذا الشريك نهائياً من ميزانية المحل؟")) return;
+    if (!window.confirm("هل أنت متأكد من حذف هذا الشريك؟")) return;
 
     setPartnersError("");
     setPartnersSuccess("");
@@ -156,20 +152,20 @@ export default function Settings({ currentUser }: SettingsProps) {
         throw new Error(errData.error || "فشل حذف الشريك.");
       }
 
-      setPartnersSuccess("تم حذف الشريك الاستثماري وإعادة ترتيب عوائد الموازنة العامة بنجاح.");
+      setPartnersSuccess("تم حذف الشريك بنجاح.");
       if (partnerForm.id === id) {
         setPartnerForm({ id: 0, name: "", fixed_profit_percentage: 0, purchase_percentage: 0 });
       }
       fetchPartners();
     } catch (err: any) {
-      setPartnersError(err.message || "حدث خطأ أثناء إجراءات حذف الشريك.");
+      setPartnersError(err.message || "حدث خطأ أثناء حذف الشريك.");
     }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) {
-      setError("عذراً، صلاحية مدير النظام فقط هي المسموح لها بتغيير الإعدادات العامة للمتجر.");
+      setError("عذراً، تقتصر الإعدادات على مدير النظام فقط.");
       return;
     }
     
@@ -188,12 +184,11 @@ export default function Settings({ currentUser }: SettingsProps) {
 
       if (!response.ok) {
         const errData = await response.json();
-        throw new Error(errData.error || "فشل حفظ الإعدادات الأساسية للمتجر.");
+        throw new Error(errData.error || "فشل حفظ الإعدادات.");
       }
 
-      setMessage("تم تحديث إعدادات السوبرماركت وحفظ الهوية والضريبة بنجاح تام!");
+      setMessage("تم تحديث إعدادات المتجر بنجاح.");
       
-      // Update local storage so cashier changes align immediately for this browser
       localStorage.setItem("supermarket_market_name", settings.market_name);
       localStorage.setItem("supermarket_market_phone", settings.market_phone);
       localStorage.setItem("supermarket_tax_rate", settings.tax_rate);
@@ -206,14 +201,12 @@ export default function Settings({ currentUser }: SettingsProps) {
 
   if (!isAdmin) {
     return (
-      <div className="flex-1 p-6 flex flex-col items-center justify-center text-right font-sans select-none" id="settings-unauthorized" style={{ direction: "rtl" }}>
-        <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center max-w-md space-y-4 shadow-sm">
-          <div className="w-12 h-12 bg-red-50 text-red-650 rounded-full flex items-center justify-center mx-auto shadow-sm">
-            <AlertTriangle className="text-red-700" size={24} />
-          </div>
-          <h3 className="text-base font-black text-slate-900">غير مسموح بالدخول للموظفين</h3>
-          <p className="text-xs text-slate-950 font-bold leading-relaxed">
-            تعديل الإعدادات الأساسية للسوبر ماركت كالهوية، العنوان، الضرائب العامة، والعملات، هي مسؤولية إدارية خاصة بمدير النظام فقط. الرجاء التواصل مع المشرف لطلب التعديلات.
+      <div className="w-full p-6 flex flex-col items-center justify-center text-right select-none font-sans" id="settings-unauthorized" style={{ direction: "rtl" }}>
+        <div className="bg-[#c3c6bb] p-6 border border-[#222222] text-center max-w-md space-y-3">
+          <AlertTriangle size={24} strokeWidth={1.5} className="mx-auto text-[#222222]" />
+          <h3 className="text-sm font-black text-[#000000]">صلاحية الوصول غير متاحة</h3>
+          <p className="text-xs text-[#555555] font-semibold leading-relaxed">
+            تعديل الإعدادات العامة للمتجر يقتصر على المدير العام للنظام.
           </p>
         </div>
       </div>
@@ -221,200 +214,166 @@ export default function Settings({ currentUser }: SettingsProps) {
   }
 
   return (
-    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none text-right scrollbar-none" id="settings-view" style={{ direction: "rtl" }}>
+    <div className="w-full space-y-6 select-none font-sans" id="settings-view" style={{ direction: "rtl" }}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
-        <div className="text-right space-y-1">
-          <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
-            <SettingsIcon size={22} className="text-slate-950" />
-            <span>إعدادات السوبر ماركت الأساسية والهوية</span>
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#000000] flex items-center gap-2">
+            <SettingsIcon size={20} strokeWidth={1.5} />
+            <span>إعدادات النظام وهوية المتجر</span>
           </h2>
-          <p className="text-xs text-slate-900 font-extrabold">
-            تخصيص الهوية التجارية للمحل، الفروع، الضرائب الحسابية وتذييل فواتير الحراري المطبوعة
-          </p>
+          <p className="text-xs text-[#555555] font-semibold mt-1">بيانات الطباعة الحرارية، نسب الضرائب، والشركاء</p>
         </div>
         <button
           onClick={fetchSettings}
-          className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-250 p-2.5 rounded-xl text-xs font-bold text-slate-800 transition-all cursor-pointer"
+          className="h-9 px-3 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center gap-2 cursor-pointer shrink-0"
         >
-          <RotateCcw size={14} className="text-slate-700" />
-          <span>إعادة التحميل</span>
+          <RotateCcw size={16} strokeWidth={1.5} />
+          <span>إعادة تحميل</span>
         </button>
       </div>
 
       {message && (
-        <div className="bg-green-50 border-r-4 border-green-500 p-4 rounded-xl text-green-800 text-xs flex items-center gap-3 font-semibold" id="settings-success">
-          <CheckCircle size={16} className="text-green-700 shrink-0" />
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="settings-success">
+          <CheckCircle size={16} strokeWidth={1.5} className="text-[#000000] shrink-0" />
           <p>{message}</p>
         </div>
       )}
 
       {error && (
-        <div className="bg-red-50 border-r-4 border-red-500 p-4 rounded-xl text-red-700 text-xs flex items-center gap-3 font-semibold" id="settings-error">
-          <AlertTriangle size={16} className="text-red-650 shrink-0" />
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="settings-error">
+          <AlertTriangle size={16} strokeWidth={1.5} className="text-[#222222] shrink-0" />
           <p>{error}</p>
         </div>
       )}
 
       {loading ? (
-        <div className="p-16 text-center text-[#222] bg-white rounded-3xl border border-slate-200 shadow-xs animate-pulse font-extrabold text-xs">
-          جاري جلب إعدادات السوبرماركت والهوية من قاعدة البيانات...
+        <div className="p-12 text-center text-[#555555] font-bold text-xs bg-[#c3c6bb] border border-[#222222]">
+          جاري تحميل الإعدادات...
         </div>
       ) : (
-        <form onSubmit={handleSave} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 md:p-6 space-y-6" id="settings-form">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+        <form onSubmit={handleSave} className="bg-[#c3c6bb] border border-[#222222] p-4 space-y-4" id="settings-form">
+          <div className="grid grid-cols-12 gap-4">
             
-            {/* Section 1: Store Branding */}
-            <div className="space-y-4">
-              <h3 className="text-xs font-extrabold text-slate-900 border-b pb-2 flex items-center gap-1.5">
-                <Store size={15} className="text-slate-900" />
-                <span>بيانات الهوية والاتصال (الطباعة واللوحات)</span>
+            {/* Store Branding */}
+            <div className="col-span-12 md:col-span-6 space-y-3">
+              <h3 className="text-sm font-extrabold text-[#000000] border-b border-[#888888] pb-2 flex items-center gap-2">
+                <Store size={16} strokeWidth={1.5} />
+                <span>بيانات المتجر والطباعة الحرارية</span>
               </h3>
 
-              <div className="space-y-3">
+              <div className="space-y-3 text-xs font-bold text-[#000000]">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">اسم السوبر ماركت</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={settings.market_name}
-                      onChange={(e) => setSettings({ ...settings, market_name: e.target.value })}
-                      placeholder="مثال: سوبرماركت الهدى والسلام"
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
-                      <Store size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">اسم المتجر</label>
+                  <input
+                    type="text"
+                    value={settings.market_name}
+                    onChange={(e) => setSettings({ ...settings, market_name: e.target.value })}
+                    placeholder="اسم المتجر..."
+                    required
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">رقم الهاتف العام</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={settings.market_phone}
-                      onChange={(e) => setSettings({ ...settings, market_phone: e.target.value })}
-                      placeholder="مثال: 01012345678"
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
-                      <Phone size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">رقم الهاتف</label>
+                  <input
+                    type="text"
+                    value={settings.market_phone}
+                    onChange={(e) => setSettings({ ...settings, market_phone: e.target.value })}
+                    placeholder="رقم الهاتف..."
+                    required
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">عنوان المتجر</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={settings.market_address}
-                      onChange={(e) => setSettings({ ...settings, market_address: e.target.value })}
-                      placeholder="مثال: وسط البلد، مواجه للمحطة المركزية"
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
-                      <MapPin size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">العنوان</label>
+                  <input
+                    type="text"
+                    value={settings.market_address}
+                    onChange={(e) => setSettings({ ...settings, market_address: e.target.value })}
+                    placeholder="العنوان التفصيلي..."
+                    required
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Section 2: Financial Rules */}
-            <div className="space-y-4">
-              <h3 className="text-xs font-extrabold text-slate-900 border-b pb-2 flex items-center gap-1.5">
-                <Percent size={15} className="text-slate-900" />
-                <span>الضرائب الحسابية ومعاملات الفواتير المطبوعة</span>
+            {/* Financial Rules */}
+            <div className="col-span-12 md:col-span-6 space-y-3">
+              <h3 className="text-sm font-extrabold text-[#000000] border-b border-[#888888] pb-2 flex items-center gap-2">
+                <Percent size={16} strokeWidth={1.5} />
+                <span>الضرائب والعملة الرسمية</span>
               </h3>
 
-              <div className="space-y-3">
+              <div className="space-y-3 text-xs font-bold text-[#000000]">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">ضريبة القيمة المضافة الإفتراضية (%)</label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
-                      value={settings.tax_rate}
-                      onChange={(e) => setSettings({ ...settings, tax_rate: e.target.value })}
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
-                      <Percent size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">نسبة ضريبة القيمة المضافة (%)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={settings.tax_rate}
+                    onChange={(e) => setSettings({ ...settings, tax_rate: e.target.value })}
+                    required
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">رمز العملة الرسمي</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={settings.currency}
-                      onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
-                      placeholder="مثال: ج.م"
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#222]">
-                      <Coins size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">رمز العملة الرئيسي</label>
+                  <input
+                    type="text"
+                    value={settings.currency}
+                    onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
+                    placeholder="مثال: ج.م"
+                    required
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">تذييل إيصال المبيعات (الطباعة الحرارية)</label>
-                  <div className="relative">
-                    <textarea
-                      rows={3}
-                      value={settings.receipt_footer}
-                      onChange={(e) => setSettings({ ...settings, receipt_footer: e.target.value })}
-                      placeholder="الرجاء كتابة شروط الاسترجاع أو شعار الترحيب بالزبائن المطبوع بالأسفل..."
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white transition-all"
-                    />
-                    <div className="absolute top-3.5 right-0 pr-3.5 pointer-events-none text-[#222]">
-                      <FileText size={14} />
-                    </div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">ملاحظات أسفل إيصال الطباعة</label>
+                  <textarea
+                    rows={2}
+                    value={settings.receipt_footer}
+                    onChange={(e) => setSettings({ ...settings, receipt_footer: e.target.value })}
+                    placeholder="نص الترحيب والشكر أسفل الفاتورة..."
+                    required
+                    className="w-full bg-[#b8bcb2] border border-[#888888] p-2 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
                 </div>
               </div>
             </div>
 
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex justify-end">
+          <div className="pt-3 border-t border-[#888888] flex justify-end">
             <button
               type="submit"
               id="btn-save-supermarket-settings"
               disabled={saving}
-              className="flex items-center gap-2 bg-slate-950 hover:bg-black text-white font-black py-2.5 px-6 rounded-xl text-xs transition-all cursor-pointer shadow-md shadow-slate-950/20 disabled:opacity-40"
+              className="h-9 px-5 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
             >
-              <Save size={14} />
-              <span>{saving ? "جاري الحفظ الآمن..." : "حفظ إعدادات النظام"}</span>
+              <Save size={16} strokeWidth={1.5} />
+              <span>{saving ? "جاري الحفظ..." : "حفظ الإعدادات"}</span>
             </button>
           </div>
         </form>
       )}
 
-      {/* SECTION 3: FIXED PARTNERS MANAGER */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 md:p-6 space-y-6" id="settings-partners-fixed-section">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
-          <div className="text-right space-y-1">
-            <h3 className="text-base font-extrabold text-slate-950 flex items-center gap-2">
-              <Users size={18} className="text-slate-950 animate-pulse" />
-              <span>الشركاء الاستثماريين والأرباح الثابتة (سجل دائم)</span>
+      {/* Partners Manager */}
+      <div className="bg-[#c3c6bb] border border-[#222222] p-4 space-y-4" id="settings-partners-fixed-section">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-x-4 gap-y-2 border-b border-[#888888] pb-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
+              <Users size={16} strokeWidth={1.5} />
+              <span>إدارة الشركاء والاستثمار</span>
             </h3>
-            <p className="text-xs text-slate-500">
-              إضافة وتعديل الشركاء وتحديد نسب أرباحهم الثابتة ومساهمة المشتريات لاستخدامها تلقائياً في التقارير والتقسيم المالي
-            </p>
+            <p className="text-xs text-[#555555] font-semibold mt-0.5">تسجيل الشركاء وتحديد نسب الأرباح ونسب المبيعات</p>
           </div>
           <button
             onClick={() => {
@@ -422,151 +381,134 @@ export default function Settings({ currentUser }: SettingsProps) {
               setPartnersError("");
               setPartnersSuccess("");
             }}
-            className="flex items-center gap-1 bg-slate-50 hover:bg-slate-100 border p-2.5 rounded-xl text-xs font-bold text-slate-800 transition-all cursor-pointer"
+            className="h-8 px-3 bg-[#b8bcb2] hover:bg-[#c3c6bb] border border-[#888888] text-xs font-bold text-[#000000] transition-colors cursor-pointer"
           >
-            <RotateCcw size={12} />
-            <span>تصفير النموذج</span>
+            إعادة تعيين
           </button>
         </div>
 
         {partnersSuccess && (
-          <div className="bg-green-50 border-r-4 border-green-500 p-4 rounded-xl text-green-800 text-xs flex items-center gap-3 font-semibold" id="partners-success">
-            <CheckCircle size={16} className="text-green-700 shrink-0" />
+          <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="partners-success">
+            <CheckCircle size={16} strokeWidth={1.5} className="text-[#000000] shrink-0" />
             <p>{partnersSuccess}</p>
           </div>
         )}
 
         {partnersError && (
-          <div className="bg-red-50 border-r-4 border-red-500 p-4 rounded-xl text-red-700 text-xs flex items-center gap-3 font-semibold" id="partners-error">
-            <AlertTriangle size={16} className="text-red-650 shrink-0" />
+          <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="partners-error">
+            <AlertTriangle size={16} strokeWidth={1.5} className="text-[#222222] shrink-0" />
             <p>{partnersError}</p>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 text-right">
-          {/* Form to Create/Edit Partner */}
-          <div className="lg:col-span-12 xl:col-span-5 bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
-            <h4 className="text-xs font-extrabold text-slate-950 flex items-center gap-1.5 border-b pb-2">
-              <Briefcase size={14} className="text-slate-700" />
-              <span>{partnerForm.id > 0 ? "تعديل بيانات شريك حالي" : "إدراج شريك استثماري جديد"}</span>
+        <div className="grid grid-cols-12 gap-x-4 gap-y-2 text-right">
+          {/* Form */}
+          <div className="col-span-12 lg:col-span-5 bg-[#b8bcb2] p-3 border border-[#888888] space-y-3">
+            <h4 className="text-xs font-extrabold text-[#000000] border-b border-[#888888] pb-1.5">
+              {partnerForm.id > 0 ? "تعديل الشريك" : "تسجيل شريك جديد"}
             </h4>
 
-            <form onSubmit={handleSavePartner} className="space-y-4">
+            <form onSubmit={handleSavePartner} className="space-y-3 text-xs font-bold text-[#000000]">
               <div>
-                <label className="block text-[11px] font-extrabold text-slate-755 mb-1">اسم الشريك الكامل</label>
+                <label className="block text-[#000000] mb-1">اسم الشريك</label>
                 <input
                   type="text"
                   value={partnerForm.name}
                   onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
-                  placeholder="مثال: م. أحمد عبد الرحمن"
+                  placeholder="اسم الشريك..."
                   required
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-950 transition-all"
+                  className="w-full h-9 bg-[#c3c6bb] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-755 mb-1">نسبة الربح الثابتة (%)</label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
-                      value={partnerForm.fixed_profit_percentage || ""}
-                      onChange={(e) => setPartnerForm({ ...partnerForm, fixed_profit_percentage: parseFloat(e.target.value) || 0 })}
-                      placeholder="أدخل عدد %"
-                      required
-                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-8 pr-3 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 transition-all"
-                    />
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-550 font-bold text-xs">%</div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">نسبة المبيعات (%)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={partnerForm.purchase_percentage !== undefined ? partnerForm.purchase_percentage : 0}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, purchase_percentage: e.target.value === "" ? 0 : (parseFloat(e.target.value) || 0) })}
+                    className="w-full h-9 bg-[#c3c6bb] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
+                  <span className="text-[10px] text-[#555555] block mt-0.5 font-normal">حصة من إجمالي مبيعات الفترة (مسموح 0%)</span>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-755 mb-1">نسبة المشتريات (%)</label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
-                      value={partnerForm.purchase_percentage || ""}
-                      onChange={(e) => setPartnerForm({ ...partnerForm, purchase_percentage: parseFloat(e.target.value) || 0 })}
-                      placeholder="أدخل عدد %"
-                      required
-                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-8 pr-3 text-right text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-950 transition-all"
-                    />
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-550 font-bold text-xs">%</div>
-                  </div>
+                  <label className="block text-[#000000] mb-1">نسبة الأرباح (%)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={partnerForm.fixed_profit_percentage !== undefined ? partnerForm.fixed_profit_percentage : 0}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, fixed_profit_percentage: e.target.value === "" ? 0 : (parseFloat(e.target.value) || 0) })}
+                    className="w-full h-9 bg-[#c3c6bb] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  />
+                  <span className="text-[10px] text-[#555555] block mt-0.5 font-normal">حصة من صافي أرباح الفترة (مسموح 0%)</span>
                 </div>
               </div>
 
               <button
                 type="submit"
                 disabled={savingPartner}
-                className="w-full flex items-center justify-center gap-2 bg-slate-950 hover:bg-black text-white font-extrabold py-2.5 px-4 rounded-xl text-xs transition-all cursor-pointer shadow-md disabled:opacity-40"
+                className="w-full h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors cursor-pointer disabled:opacity-40 mt-1"
               >
-                {savingPartner ? "جاري الحفظ الآمن..." : partnerForm.id > 0 ? "تحديث بيانات الشريك" : "تسجيل وإضافة الشريك"}
+                {savingPartner ? "جاري الحفظ..." : partnerForm.id > 0 ? "تحديث الشريك" : "تسجيل الشريك"}
               </button>
             </form>
           </div>
 
-          {/* Directory Grid */}
-          <div className="lg:col-span-12 xl:col-span-7 space-y-4">
-            <h4 className="text-xs font-extrabold text-slate-950 flex items-center gap-1.5 border-b pb-2">
-              <Scale size={14} className="text-slate-700" />
-              <span>دليل الشركاء الحالي ونسب المحاصصة الحسابية ({partners.length})</span>
+          {/* List */}
+          <div className="col-span-12 lg:col-span-7 space-y-3">
+            <h4 className="text-xs font-extrabold text-[#000000] border-b border-[#888888] pb-1.5">
+              قائمة الشركاء ({partners.length})
             </h4>
 
             {partnersLoading ? (
-              <div className="p-8 text-center text-[#222] bg-slate-50 rounded-2xl border border-slate-150 animate-pulse font-extrabold text-xs">
-                جاري جلب سجل الشركاء الدائم من لقاعدة البيانات...
+              <div className="p-8 text-center text-[#555555] font-bold text-xs bg-[#b8bcb2] border border-[#888888]">
+                جاري تحميل بيانات الشركاء...
               </div>
             ) : partners.length === 0 ? (
-              <div className="p-12 text-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs font-bold">
-                لا يوجد أي شركاء مسجلين حالياً كشركاء ثابتين في إعدادات النظام. يمكنك إضافتهم عبر النموذج الجانبي.
+              <div className="p-8 text-center text-[#555555] bg-[#b8bcb2] border border-[#888888] text-xs font-bold">
+                لا يوجد شركاء مسجلين حالياً.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-80 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 max-h-72 overflow-y-auto">
                 {partners.map((p) => (
-                  <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 relative flex flex-col justify-between hover:border-slate-350 transition-all shadow-xs">
-                    <div className="text-right space-y-2">
+                  <div key={p.id} className="bg-[#b8bcb2] border border-[#888888] p-3 flex flex-col justify-between space-y-2">
+                    <div className="space-y-2 text-xs font-bold text-[#000000]">
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-black text-slate-950">{p.name}</span>
-                        <span className="text-[9px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-mono">ID: {p.id}</span>
+                        <span className="font-extrabold">{p.name}</span>
+                        <span className="bg-[#c3c6bb] px-2 py-0.5 text-xs font-mono">#{p.id}</span>
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-2 text-[10px] bg-slate-50 p-2.5 rounded-xl border border-slate-150">
-                        <div className="text-right">
-                          <span className="block text-[8px] text-[#222] font-black">أرباح ثابتة</span>
-                          <span className="font-extrabold text-red-600 font-mono">{p.fixed_profit_percentage}%</span>
-                        </div>
-                        <div className="text-right border-r pr-2 border-slate-200">
-                          <span className="block text-[8px] text-[#222] font-black">نسبة مشتريات</span>
-                          <span className="font-extrabold text-green-600 font-mono">{p.purchase_percentage}%</span>
-                        </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 bg-[#c3c6bb] p-2 border border-[#888888]/40 text-xs">
+                        <div><span className="text-[#555555]">مبيعات:</span> {p.purchase_percentage || 0}%</div>
+                        <div><span className="text-[#555555]">أرباح:</span> {p.fixed_profit_percentage || 0}%</div>
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex justify-end gap-2">
+                    <div className="pt-2 border-t border-[#888888]/40 flex justify-end gap-1">
                       <button
                         onClick={() => {
                           setPartnerForm({ ...p });
                           setPartnersError("");
                           setPartnersSuccess("");
                         }}
-                        className="p-1.5 hover:bg-slate-100 hover:text-slate-650 rounded-lg text-slate-500 transition-all cursor-pointer"
-                        title="تعديل الشريك"
+                        className="w-7 h-7 flex items-center justify-center bg-[#c3c6bb] hover:bg-[#222222] hover:text-[#c3c6bb] text-[#000000] border border-[#888888] cursor-pointer"
+                        title="تعديل"
                       >
-                        <Edit size={14} />
+                        <Edit size={14} strokeWidth={1.5} />
                       </button>
                       <button
                         onClick={() => handleDeletePartner(p.id)}
-                        className="p-1.5 hover:bg-red-50 hover:text-red-600 rounded-lg text-slate-500 transition-all cursor-pointer"
-                        title="إزالة الشريك"
+                        className="w-7 h-7 flex items-center justify-center bg-[#c3c6bb] hover:bg-[#222222] hover:text-[#c3c6bb] text-[#000000] border border-[#888888] cursor-pointer"
+                        title="حذف"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={14} strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
@@ -577,19 +519,120 @@ export default function Settings({ currentUser }: SettingsProps) {
         </div>
       </div>
 
-      {/* Decorative Tips Panel */}
-      <div className="bg-slate-950 rounded-3xl p-5 border border-slate-800 text-white flex items-center gap-4 relative overflow-hidden" id="settings-premium-tip">
-        <div className="absolute left-0 top-0 translate-x-5 -translate-y-5 opacity-5 pointer-events-none">
-          <Sparkles size={110} />
-        </div>
-        <div className="w-10 h-10 bg-slate-800 text-white rounded-xl flex items-center justify-center shrink-0">
-          <Store size={20} />
-        </div>
-        <div className="space-y-0.5 text-right flex-1">
-          <h4 className="text-xs font-black text-slate-100">نظام الرقابة اللامركزي نشط</h4>
-          <p className="text-[10px] text-slate-400">
-            أي تغيير يطرأ على الهوية أو الضريبة هنا يتم تعميمه على كافة أجهزة الكاشير والمخازن المتصلة بالنظام فوراً بعد الحفظ بشكل متوازي لمنع حدوث فروقات حسابية بين الورديات.
+      {/* Database Backup & Export Section */}
+      <div className="bg-[#c3c6bb] border border-[#222222] p-4 space-y-4" id="settings-database-backup-section">
+        <div className="border-b border-[#888888] pb-3">
+          <h3 className="text-sm font-extrabold text-[#000000] flex items-center gap-2">
+            <Database size={16} strokeWidth={1.5} />
+            <span>النسخ الاحتياطي وتصدير قاعدة البيانات (SQLite Backup)</span>
+          </h3>
+          <p className="text-xs text-[#555555] font-semibold mt-0.5">
+            تنزيل وحفظ نسخة احتياطية من كافة سجلات وبيانات المنظومة لضمان سلامتها وأمانها.
           </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2">
+          {/* SQLite Direct File Download */}
+          <div className="bg-[#b8bcb2] p-4 border border-[#888888] space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black text-[#000000]">
+                <HardDrive size={18} strokeWidth={1.5} />
+                <span>تنزيل ملف قاعدة البيانات SQLite المباشر (.sqlite)</span>
+              </div>
+              <p className="text-xs text-[#555555] font-semibold leading-relaxed">
+                يقوم بسحب وتنزيل ملف قاعدة البيانات المركزية الحقيقي <code className="bg-[#c3c6bb] px-1 font-mono text-[11px]">database.sqlite</code> بكافة جداوله وبياناته لضمان الاستعادة الكاملة في أي وقت.
+              </p>
+            </div>
+
+            <a
+              href="/api/backup/download-sqlite"
+              download
+              className="h-10 px-4 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-extrabold text-xs flex items-center justify-center gap-x-4 gap-y-2 transition-colors cursor-pointer w-full text-center"
+            >
+              <Download size={16} strokeWidth={1.5} />
+              <span>تنزيل ملف SQLite الأساسي (.sqlite)</span>
+            </a>
+          </div>
+
+          
+          {/* SQLite Direct File Import */}
+          <div className="bg-[#b8bcb2] p-4 border border-[#888888] space-y-3 flex flex-col justify-between md:col-span-2">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black text-[#000000]">
+                <HardDrive size={18} strokeWidth={1.5} />
+                <span>استيراد واستعادة قاعدة البيانات (.sqlite)</span>
+              </div>
+              <p className="text-xs text-[#555555] font-semibold leading-relaxed">
+                قم برفع ملف قاعدة البيانات بصيغة .sqlite لاستعادته. تحذير: سيتم استبدال قاعدة البيانات الحالية بالكامل وإعادة التشغيل.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-4 items-center">
+              <input 
+                type="file" 
+                accept=".sqlite" 
+                id="sqlite-import-file"
+                className="text-xs w-full bg-[#c3c6bb] border border-[#888888] p-2 focus:outline-none"
+              />
+              <button 
+                onClick={async () => {
+                  const fileInput = document.getElementById('sqlite-import-file') as HTMLInputElement;
+                  if (!fileInput.files || fileInput.files.length === 0) {
+                    alert('الرجاء تحديد ملف أولاً');
+                    return;
+                  }
+                  
+                  if (!confirm('هل أنت متأكد من رغبتك في استبدال قاعدة البيانات الحالية؟ سيتم مسح كافة البيانات الحالية واستبدالها بالملف المرفوع.')) {
+                    return;
+                  }
+
+                  const formData = new FormData();
+                  formData.append('database', fileInput.files[0]);
+
+                  try {
+                    const res = await fetch('/api/database/import', {
+                      method: 'POST',
+                      body: formData,
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                      alert(data.message || 'تم بنجاح');
+                      setTimeout(() => window.location.reload(), 1500);
+                    } else {
+                      alert(data.error || 'حدث خطأ');
+                    }
+                  } catch (e) {
+                    alert('فشل الاتصال بالخادم');
+                  }
+                }}
+                className="h-10 px-6 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-extrabold text-xs flex items-center justify-center gap-x-2 transition-colors cursor-pointer w-full sm:w-auto whitespace-nowrap"
+              >
+                <RotateCcw size={16} strokeWidth={1.5} />
+                <span>استعادة البيانات</span>
+              </button>
+            </div>
+          </div>
+
+          {/* JSON Structured Backup Download */}
+          <div className="bg-[#b8bcb2] p-4 border border-[#888888] space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black text-[#000000]">
+                <FileJson size={18} strokeWidth={1.5} />
+                <span>تنزيل ملف النسخة الاحتياطية المنسق (.json)</span>
+              </div>
+              <p className="text-xs text-[#555555] font-semibold leading-relaxed">
+                تصدير كافة بيانات النظام (الأصناف، الفواتير، الموردين، الحسابات، السجلات) كملف بيانات منسق بحجم خفيف لسهولة القراءة والاستعادة.
+              </p>
+            </div>
+
+            <a
+              href="/api/backup/download-json"
+              download
+              className="h-10 px-4 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-extrabold text-xs flex items-center justify-center gap-x-4 gap-y-2 transition-colors cursor-pointer w-full text-center"
+            >
+              <Download size={16} strokeWidth={1.5} />
+              <span>تنزيل نسخة JSON الاحتياطية (.json)</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
