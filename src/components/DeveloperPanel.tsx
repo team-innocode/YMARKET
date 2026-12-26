@@ -56,6 +56,10 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
   const [snapshots, setSnapshots] = useState<Array<{ name: string; createdAt: string; size: number }>>([]);
   const [snapshotPass, setSnapshotPass] = useState("");
   const [selectedSnapshot, setSelectedSnapshot] = useState("");
+  const [updateFile, setUpdateFile] = useState<File | null>(null);
+  const [updatePass, setUpdatePass] = useState("");
+  const [updateMessage, setUpdateMessage] = useState({ type: "", text: "" });
+  const [isUpdating, setIsUpdating] = useState(false);
   const [licenseDeviceId, setLicenseDeviceId] = useState("");
   const [licenseDays, setLicenseDays] = useState("30");
   const [licenseId, setLicenseId] = useState("");
@@ -111,6 +115,28 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
       if (res.ok) setSnapshots(await res.json());
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const installUpdate = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!updateFile) return setUpdateMessage({ type: "error", text: "اختار ملف تحديث مضغوط أولاً." });
+    if (updatePass !== "yrcode") return setUpdateMessage({ type: "error", text: "كلمة مرور المبرمج غير صحيحة." });
+    if (!window.confirm("سيتم إنشاء نسخة احتياطية ثم تثبيت التحديث وإعادة تشغيل التطبيق. بيانات العميل لن تدخل في التحديث. هل تريد المتابعة؟")) return;
+    setIsUpdating(true);
+    setUpdateMessage({ type: "", text: "جاري فحص حزمة التحديث وإنشاء نسخة احتياطية..." });
+    try {
+      const form = new FormData();
+      form.append("update", updateFile);
+      form.append("passwordConfirm", updatePass);
+      const response = await fetch("/api/developer/update", { method: "POST", body: form });
+      const data = await response.json();
+      setUpdateMessage({ type: response.ok ? "success" : "error", text: data.message || data.error || "تعذر تثبيت التحديث." });
+      if (response.ok) setUpdatePass("");
+    } catch {
+      setUpdateMessage({ type: "error", text: "تعذر الاتصال بمحرك التحديث المحلي." });
+    } finally {
+      setIsUpdating(false);
     }
   };
 
@@ -695,6 +721,18 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
         <div className="space-y-6">
           <div className="bg-[#a8b898] border border-[#222222] p-4 text-xs font-bold">
             يتم إنشاء نسخة SQLite تلقائيًا كل دقيقة في الخلفية دون إيقاف شاشة المبيعات. عدد النسخ الحالية: {snapshots.length}
+          </div>
+          <div className="bg-[#c3c6bb] border border-[#222222] p-6 space-y-4">
+            <div>
+              <h2 className="text-sm font-black text-[#000000]">تحديث النظام</h2>
+              <p className="text-xs text-[#555555] mt-1 leading-relaxed">ارفع حزمة تحديث مبنية تحتوي على مجلد <span className="font-mono" dir="ltr">dist</span>. سيتم حفظ نسخة احتياطية قبل التحديث، ولن يتم لمس قاعدة البيانات أو الترخيص أو النسخ الاحتياطية.</p>
+            </div>
+            <form onSubmit={installUpdate} className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input type="file" accept=".zip,application/zip" onChange={(event) => setUpdateFile(event.target.files?.[0] || null)} className="h-10 px-2 py-2 bg-[#b8bcb2] border border-[#888888] text-xs font-bold md:col-span-2" required />
+              <input type="password" value={updatePass} onChange={(event) => setUpdatePass(event.target.value)} placeholder="كلمة مرور المبرمج" className="h-10 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" required />
+              <button type="submit" disabled={isUpdating} className="md:col-span-3 h-10 bg-[#222222] text-[#c3c6bb] text-xs font-black cursor-pointer disabled:opacity-50">{isUpdating ? "جاري تثبيت التحديث..." : "فحص وتثبيت التحديث"}</button>
+            </form>
+            {updateMessage.text && <p className={`text-xs font-bold ${updateMessage.type === "error" ? "text-[#880000]" : "text-[#000000]"}`}>{updateMessage.text}</p>}
           </div>
           <div className="bg-[#c3c6bb] p-6 border border-[#222222] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
