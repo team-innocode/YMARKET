@@ -3,6 +3,8 @@ import fs from 'fs';
 import express from "express";
 import path from "path";
 import sqlite3 from "sqlite3";
+import crypto from "crypto";
+import os from "os";
 import { createServer as createViteServer } from "vite";
 
 async function startServer() {
@@ -18,11 +20,44 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
+  app.get("/api/license/device", (_req, res) => res.json({ deviceId, message: "أدخل مفتاح الاشتراك الصادر لهذا الجهاز." }));
+  app.get("/api/license/status", async (_req, res) => {
+    try {
+      if (!fs.existsSync(licenseFile)) return res.json({ active: false, deviceId, error: "License not activated" });
+      const stored = JSON.parse(await fs.promises.readFile(licenseFile, "utf8"));
+      const result = await callLicenseApi({ action: "validate", token: stored.token, deviceId });
+      if (!result.ok) return res.status(403).json({ active: false, deviceId, ...result.data });
+      res.json({ active: true, deviceId, ...result.data });
+    } catch (error: any) { res.status(503).json({ active: false, deviceId, error: `License service unavailable: ${error.message}` }); }
+  });
+  app.post("/api/license/activate", async (req, res) => {
+    try {
+      const result = await callLicenseApi({ action: "validate", token: req.body?.token, deviceId });
+      if (!result.ok || !result.data?.active) return res.status(403).json(result.data);
+      await fs.promises.writeFile(licenseFile, JSON.stringify({ token: req.body.token, activatedAt: new Date().toISOString() }, null, 2));
+      res.json({ success: true, ...result.data });
+    } catch (error: any) { res.status(503).json({ error: `License service unavailable: ${error.message}` }); }
+  });
+  app.post("/api/license/issue", async (req, res) => {
+    try {
+      const result = await callLicenseApi({ action: "issue", ...req.body });
+      res.status(result.ok ? 200 : 400).json(result.data);
+    } catch (error: any) { res.status(503).json({ error: `License service unavailable: ${error.message}` }); }
+  });
+
   // Initialize SQLite Database
   const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
   const backupsDir = path.join(dataDir, "backups");
+  const licenseFile = path.join(dataDir, "license.json");
+  const licenseApiUrl = process.env.YMARKET_LICENSE_API_URL || "https://ymarket-pos.vercel.app/api/license";
   fs.mkdirSync(backupsDir, { recursive: true });
+
+  const deviceId = crypto.createHash("sha256").update(`${os.hostname()}|${os.platform()}|${os.arch()}|${dataDir}`).digest("hex");
+  const callLicenseApi = async (body: Record<string, unknown>) => {
+    const response = await fetch(licenseApiUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { ok: response.ok, data: await response.json() };
+  };
 
   // حفظ نسخة SQLite غير متزامنة كل دقيقة حتى لا تتوقف الواجهة أثناء النسخ.
   let backupInProgress = false;
@@ -2398,3 +2433,30 @@ async function startServer() {
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
+  });
+
+  // Vite development vs production fallback
+  const isDev = process.env.NODE_ENV !== "production" && (!process.argv[1] || !process.argv[1].includes("server.cjs"));
+  if (isDev) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(distPath));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+
+  app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  process.on("exit", () => clearInterval(backupTimer));
+}
+
+startServer().catch((e) => {
+  console.error("FATAL: Failed to start server:", e);
+});
