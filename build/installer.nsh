@@ -26,3 +26,8 @@ Function YMarketPasswordPageLeave
 FunctionEnd
 
 Page custom YMarketPasswordPageCreate YMarketPasswordPageLeave
+
+!macro customInstall
+  CreateDirectory "$SMPROGRAMS\YMARKET"
+  CreateShortCut "$SMPROGRAMS\YMARKET\innocode Developer.lnk" "$INSTDIR\YMARKET.exe" "--developer"
+!macroend
