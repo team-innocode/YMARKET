@@ -516,7 +516,6 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
             </button>
           </div>
         </div>
-        </div>
       )}
 
       {/* SUB-TAB 3: DIRECT SQL QUERY RUNNER */}
