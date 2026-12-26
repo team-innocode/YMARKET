@@ -4,8 +4,8 @@ export interface User {
   id: number;
   username: string;
   name: string;
-  role: "admin" | "cashier" | "storekeeper";
-  permissions: string[]; // ['sales', 'purchases', 'items', 'suppliers', 'reports', 'users']
+  role: "admin" | "cashier" | "storekeeper" | "developer";
+  permissions: string[]; // ['sales', 'purchases', 'items', 'suppliers', 'reports', 'users', 'developer']
 }
 
 export interface Supplier {
@@ -27,6 +27,8 @@ export interface Item {
   low_stock_limit: number;
   is_unlimited?: number; // 0 for limited, 1 for unlimited/unknown stock
   category?: string;
+  supplier_id?: number | null;
+  supplier_name?: string | null;
 }
 
 export type UnitType = "كرتونة" | "قطعة" | "دستة" | "علبة" | "كيلو" | "جرام" | "متر" | "وحدة";
@@ -39,6 +41,8 @@ export interface InvoiceItem {
   price: number;
   cost_price?: number;
   total: number;
+  max_quantity?: number;
+  is_unlimited?: number;
 }
 
 export interface Invoice {
@@ -47,16 +51,19 @@ export interface Invoice {
   type: "sales" | "purchases";
   date: string;
   customer_supplier_name: string;
+  customer_name?: string;
   payment_source: "cash_register" | "main_safe"; // درج الكاشير أو الخزنة
   sale_type?: "retail" | "wholesale" | null;
   subtotal: number;
   tax: number;
   discount: number;
   total: number;
+  total_amount?: number;
   paid: number;
   remaining: number;
   created_by: string;
   created_at?: string;
+  status?: string;
 }
 
 export interface ActivityLog {
@@ -95,6 +102,15 @@ export interface DashboardStats {
   recentInvoices: Invoice[];
   recentLogs: ActivityLog[];
   graphData: GraphDataPoint[];
+  drawerBalance?: number;
+  targetDate?: string;
+  todaySalesCount?: number;
+  todaySalesTotal?: number;
+  todayPurchasesCount?: number;
+  todayPurchasesTotal?: number;
+  todayReturnsCount?: number;
+  todayReturnsTotal?: number;
+  todayInvoicesCount?: number;
 }
 
 export interface InventoryAudit {
