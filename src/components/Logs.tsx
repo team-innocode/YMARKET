@@ -5,15 +5,8 @@ import {
   RefreshCw,
   AlertTriangle,
   Clock,
-  User as UserIcon,
-  HardDrive,
-  Lock,
-  Filter,
-  CheckCircle,
-  Tag,
-  FileSpreadsheet
+  HardDrive
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
 import { ActivityLog, User } from "../types";
 
 interface LogsProps {
@@ -35,7 +28,7 @@ export default function Logs({ currentUser }: LogsProps = {}) {
     setError("");
     try {
       const response = await fetch("/api/logs");
-      if (!response.ok) throw new Error("فشلت الشبكة في جلب سجلات العمليات تفصيليًا.");
+      if (!response.ok) throw new Error("فشلت الشبكة في جلب سجل العمليات.");
       const data = await response.json();
       setLogsList(data);
     } catch (err: any) {
@@ -53,26 +46,22 @@ export default function Logs({ currentUser }: LogsProps = {}) {
 
   if (!canView) {
     return (
-      <div className="flex-1 p-6 flex flex-col items-center justify-center text-right font-sans select-none" id="logs-unauthorized" style={{ direction: "rtl" }}>
-        <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center max-w-md space-y-4 shadow-sm animate-fade-in">
-          <div className="w-12 h-12 bg-red-50 text-red-650 rounded-full flex items-center justify-center mx-auto shadow-sm">
-            <AlertTriangle className="text-red-700" size={24} />
-          </div>
-          <h3 className="text-base font-black text-slate-900 font-extrabold">صلاحية غير كافية للدخول</h3>
-          <p className="text-xs text-slate-500 leading-relaxed font-semibold">
-            عذراً، صلاحيات الحساب الحالي غير مؤهلة لمشاهدة سجل الحركات الأمنية أو مراقبة تعديلات المستخدمين وإيصالات المرتجعات.
+      <div className="w-full p-6 flex flex-col items-center justify-center text-right select-none font-sans" id="logs-unauthorized" style={{ direction: "rtl" }}>
+        <div className="bg-[#c3c6bb] p-6 border border-[#222222] text-center max-w-md space-y-3">
+          <AlertTriangle size={24} strokeWidth={1.5} className="mx-auto text-[#222222]" />
+          <h3 className="text-sm font-black text-[#000000]">صلاحية الوصول غير متاحة</h3>
+          <p className="text-xs text-[#555555] font-semibold leading-relaxed">
+            عذراً، صلاحيات الحساب الحالي لا تسمح بالاطلاع على سجل العمليات.
           </p>
         </div>
       </div>
     );
   }
 
-  // Reset page when filtering
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, activeCategory]);
 
-  // Map category keywords to log action categories
   const matchesCategory = (log: ActivityLog) => {
     if (activeCategory === "all") return true;
     
@@ -107,20 +96,17 @@ export default function Logs({ currentUser }: LogsProps = {}) {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
 
-  // Helper to parse details for structured old vs new labels (e.g. "[سعر الصنف من 15 إلى 18]")
   const parseChangesToBadges = (details: string) => {
-    // If the text contains modifications separated by "|" or showing "من X إلى Y" or "->"
-    // Let's split it nicely to render them as structured UI components.
     if (!details) return null;
 
     if (details.includes("|")) {
       const parts = details.split("|");
       return (
-        <div className="flex flex-wrap gap-1.5 mt-2 overflow-hidden">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
           {parts.map((p, idx) => {
             const cleanP = p.trim().replace(/^\[|\]$/g, "");
             return (
-              <span key={idx} className="bg-slate-100/90 text-slate-800 text-[9px] font-black py-0.5 px-2 rounded-md border border-slate-200">
+              <span key={idx} className="bg-[#b8bcb2] text-[#000000] text-xs font-bold px-2 py-0.5 border border-[#888888]/60">
                 {cleanP}
               </span>
             );
@@ -131,8 +117,8 @@ export default function Logs({ currentUser }: LogsProps = {}) {
 
     if (details.includes("->") || details.includes("إلى")) {
       return (
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          <span className="bg-yellow-50 text-yellow-800 text-[9px] font-black py-0.5 px-2 rounded-md border border-yellow-200">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
+          <span className="bg-[#b8bcb2] text-[#000000] text-xs font-bold px-2 py-0.5 border border-[#888888]/60">
             {details}
           </span>
         </div>
@@ -142,126 +128,99 @@ export default function Logs({ currentUser }: LogsProps = {}) {
     return null;
   };
 
-  // Label color themes for actions
-  const getActionTheme = (action: string) => {
-    const act = action.toLowerCase();
-    if (act.includes("تعديل") || act.includes("تحديث")) return "bg-yellow-50 text-yellow-700 border-yellow-100";
-    if (act.includes("حذف") || act.includes("إلغاء") || act.includes("إقصاء")) return "bg-red-50 text-red-700 border-red-100";
-    if (act.includes("إضافة") || act.includes("قيد") || act.includes("قيد مصروف")) return "bg-slate-50 text-slate-700 border-slate-100";
-    if (act.includes("دخول") || act.includes("خروج")) return "bg-slate-50 text-slate-700 border-slate-100";
-    return "bg-slate-50 text-slate-705 border-slate-100";
-  };
-
   return (
-    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none text-right scrollbar-none" id="logs-view" style={{ direction: "rtl" }}>
+    <div className="w-full space-y-6 select-none font-sans" id="logs-view" style={{ direction: "rtl" }}>
       
-      {/* Immutable security certified Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
-        
-        {/* Subtle decorative security lock icon */}
-        <div className="absolute left-0 top-0 translate-x-3 -translate-y-3 opacity-[0.03] pointer-events-none">
-          <Lock size={120} />
-        </div>
-
-        <div className="text-right space-y-1">
-          <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
-            <ClipboardList size={22} className="text-slate-950" />
-            <span>سجل الرقابة العملياتية والحماية الحسابية</span>
+      {/* Header */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#000000] flex items-center gap-2">
+            <ClipboardList size={20} strokeWidth={1.5} />
+            <span>سجل العمليات وحركات النظام</span>
           </h2>
-          <p className="text-xs text-slate-900 font-extrabold">
-            تتبع شامل ثنائي الاتجاه لكافة حركات النظام والتدوير المالي ثانية بثانية
-          </p>
-
-          {/* Immutable warning banner */}
-          <div className="bg-slate-900 text-white inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-800 text-[10px] mt-2 font-extrabold">
-            <Lock size={13} className="text-slate-400" />
-            <span>تأمين النواة المالي: هذا السجل محمي بروتوكولياً ومقفل ضد أي مسح أو إفراغ حتى للأجهزة الإدارية العليا</span>
-          </div>
+          <p className="text-xs text-[#555555] font-semibold mt-1">تتبع التغييرات والسجلات الزمنية لكافة المستخدمين</p>
         </div>
 
         <button
           id="btn-refresh-logs-api"
           onClick={fetchLogs}
-          className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 p-2.5 rounded-xl text-xs font-black text-slate-800 transition-all cursor-pointer z-10"
+          className="h-9 px-3 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center gap-2 cursor-pointer shrink-0"
         >
-          <RefreshCw size={14} className="text-slate-800 animate-spin-hover" />
-          <span>تحديث مباشر حركي</span>
+          <RefreshCw size={16} strokeWidth={1.5} />
+          <span>تحديث السجل</span>
         </button>
       </div>
 
       {error && (
-        <div className="bg-red-50 border-r-4 border-red-500 p-4 rounded-xl text-red-700 text-xs flex items-center gap-3 font-bold" id="logs-error">
-          <AlertTriangle size={16} />
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="logs-error">
+          <AlertTriangle size={16} strokeWidth={1.5} className="text-[#222222] shrink-0" />
           <p>{error}</p>
         </div>
       )}
 
-      {/* Advanced filters segment */}
-      <div className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm space-y-4" id="logs-filters-panel">
-        
-        {/* Row 1: Search query */}
+      {/* Filters Toolbar */}
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] space-y-4" id="logs-filters-panel">
         <div className="relative">
           <input
             id="logs-search-input-instant"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ابحث برمز الصنف، الموظف المنفذ، رقم الفاتورة، أو الكلمات التفصيلية كالسعر أو التاريخ..."
-            className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pr-10 pl-4 text-right text-xs text-gray-800 font-bold focus:outline-none focus:ring-1 focus:ring-slate-900 transition-all"
+            placeholder="البحث باسم الموظف أو نوع العملية أو تفاصيل الحركة..."
+            className="w-full h-9 bg-[#b8bcb2] border border-[#888888] pr-9 pl-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
           />
-          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-gray-405">
-            <Search size={16} />
+          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-[#555555]">
+            <Search size={16} strokeWidth={1.5} />
           </div>
         </div>
 
-        {/* Row 2: Sub-categories categories pills */}
-        <div className="flex flex-wrap gap-1.5 text-xs font-bold pt-1">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-bold">
           <button
             onClick={() => setActiveCategory("all")}
-            className={`py-2 px-3 rounded-lg border text-[10px] transition-all cursor-pointer ${
+            className={`px-3 py-1.5 border text-xs font-bold transition-colors cursor-pointer ${
               activeCategory === "all"
-                ? "bg-slate-900 text-white border-slate-950 shadow-xs"
-                : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                ? "bg-[#222222] text-[#c3c6bb] border-[#222222]"
+                : "bg-[#b8bcb2] text-[#000000] border-[#888888]"
             }`}
           >
             الكل ({logsList.length})
           </button>
           <button
             onClick={() => setActiveCategory("sales_purchases")}
-            className={`py-2 px-3 rounded-lg border text-[10px] transition-all cursor-pointer ${
+            className={`px-3 py-1.5 border text-xs font-bold transition-colors cursor-pointer ${
               activeCategory === "sales_purchases"
-                ? "bg-slate-900 text-white border-slate-950 shadow-xs"
-                : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                ? "bg-[#222222] text-[#c3c6bb] border-[#222222]"
+                : "bg-[#b8bcb2] text-[#000000] border-[#888888]"
             }`}
           >
             الفواتير والمبيعات ({logsList.filter(l => matchesCategory({ ...l, action: "فاتورة", details: "" } as any)).length})
           </button>
           <button
             onClick={() => setActiveCategory("items_pricing")}
-            className={`py-2 px-3 rounded-lg border text-[10px] transition-all cursor-pointer ${
+            className={`px-3 py-1.5 border text-xs font-bold transition-colors cursor-pointer ${
               activeCategory === "items_pricing"
-                ? "bg-slate-900 text-white border-slate-950 shadow-xs"
-                : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                ? "bg-[#222222] text-[#c3c6bb] border-[#222222]"
+                : "bg-[#b8bcb2] text-[#000000] border-[#888888]"
             }`}
           >
-            الأصناف والتحديث الكودي ({logsList.filter(l => matchesCategory({ ...l, action: "تعديل صنف", details: "" } as any)).length})
+            الأصناف والمخزن ({logsList.filter(l => matchesCategory({ ...l, action: "تعديل صنف", details: "" } as any)).length})
           </button>
           <button
             onClick={() => setActiveCategory("employees_auth")}
-            className={`py-2 px-3 rounded-lg border text-[10px] transition-all cursor-pointer ${
+            className={`px-3 py-1.5 border text-xs font-bold transition-colors cursor-pointer ${
               activeCategory === "employees_auth"
-                ? "bg-slate-900 text-white border-slate-950 shadow-xs"
-                : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                ? "bg-[#222222] text-[#c3c6bb] border-[#222222]"
+                : "bg-[#b8bcb2] text-[#000000] border-[#888888]"
             }`}
           >
-            الموظفين وتأمين الولوج ({logsList.filter(l => matchesCategory({ ...l, action: "دخول", details: "" } as any)).length})
+            المستخدمون والحسابات ({logsList.filter(l => matchesCategory({ ...l, action: "دخول", details: "" } as any)).length})
           </button>
           <button
             onClick={() => setActiveCategory("partners_expenses")}
-            className={`py-2 px-3 rounded-lg border text-[10px] transition-all cursor-pointer ${
+            className={`px-3 py-1.5 border text-xs font-bold transition-colors cursor-pointer ${
               activeCategory === "partners_expenses"
-                ? "bg-slate-900 text-white border-slate-950 shadow-xs"
-                : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                ? "bg-[#222222] text-[#c3c6bb] border-[#222222]"
+                : "bg-[#b8bcb2] text-[#000000] border-[#888888]"
             }`}
           >
             الشركاء والمصروفات ({logsList.filter(l => matchesCategory({ ...l, action: "شريك", details: "" } as any)).length})
@@ -269,14 +228,14 @@ export default function Logs({ currentUser }: LogsProps = {}) {
         </div>
       </div>
 
-      {/* Main timeline listing */}
+      {/* Log timeline */}
       {loading ? (
-        <div className="p-16 text-center text-[#222] bg-white rounded-3xl border border-gray-150 shadow-xs animate-pulse font-extrabold text-xs">
-          جاري قراءة وتجميع تسلسلات الرقابة من قفل قواعد البيانات المغلق...
+        <div className="p-12 text-center text-[#555555] bg-[#c3c6bb] border border-[#222222] font-bold text-xs">
+          جاري تحميل السجلات...
         </div>
       ) : paginatedLogs.length > 0 ? (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 md:p-6 space-y-4" id="logs-timeline-container">
-          <div className="space-y-3.5" id="logs-interactive-list">
+        <div className="bg-[#c3c6bb] border border-[#222222] p-4 space-y-4" id="logs-timeline-container">
+          <div className="space-y-2" id="logs-interactive-list">
             {paginatedLogs.map((log) => {
               const dateObj = new Date(log.timestamp);
               const dateStr = dateObj.toLocaleDateString("ar-EG");
@@ -289,70 +248,61 @@ export default function Logs({ currentUser }: LogsProps = {}) {
               return (
                 <div
                   key={log.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50 p-4.5 rounded-2xl border border-slate-150/40 hover:border-slate-200 hover:bg-white transition-all text-right"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-x-4 gap-y-2 bg-[#b8bcb2] p-3 border border-[#888888] text-right"
                   id={`log-trail-${log.id}`}
                 >
-                  {/* Left part: Action name and info parser */}
-                  <div className="flex gap-3 text-right flex-1 items-start">
-                    <div className="w-9 h-9 rounded-xl bg-slate-100/80 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 mt-0.5 font-bold">
-                      <ClipboardList size={17} />
+                  <div className="space-y-1 font-bold text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="bg-[#222222] text-[#c3c6bb] px-2 py-0.5 text-xs font-bold">
+                        {log.action}
+                      </span>
+                      <span className="text-xs text-[#555555] font-mono flex items-center gap-1">
+                        <Clock size={12} strokeWidth={1.5} />
+                        <span>{dateStr} - {timeStr}</span>
+                      </span>
                     </div>
-                    <div className="space-y-1 w-full">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`px-2.5 py-0.5 rounded-lg text-[9px] font-extrabold border ${getActionTheme(log.action)}`}>
-                          {log.action}
-                        </span>
-                        <span className="text-[10px] text-slate-800 font-extrabold flex items-center gap-1">
-                          <Clock size={11} />
-                          <span>{dateStr} {timeStr}</span>
-                        </span>
-                      </div>
-                      
-                      <p className="text-[11px] text-slate-800 leading-relaxed font-bold mt-1.5">{log.details}</p>
-                      
-                      {/* Structure modifications display */}
-                      {parseChangesToBadges(log.details)}
-                    </div>
+                    
+                    <p className="text-xs text-[#000000] leading-relaxed mt-1">{log.details}</p>
+                    {parseChangesToBadges(log.details)}
                   </div>
 
-                  {/* Right part: Operator user info */}
-                  <div className="flex items-center gap-1.5 justify-end text-[10px] font-black text-slate-705 border-t sm:border-t-0 sm:pt-0 pt-2 border-slate-100 shrink-0">
-                    <span className="bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg">المنفذ: {log.user}</span>
+                  <div className="shrink-0 text-xs font-bold text-[#000000]">
+                    <span className="bg-[#c3c6bb] px-2.5 py-1 border border-[#888888]">المستخدم: {log.user}</span>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Pagination tools */}
+          {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex justify-between items-center bg-slate-50 p-3 rounded-2xl text-[10px] pt-4 font-bold" id="logs-pagination-toolbar">
+            <div className="flex justify-between items-center bg-[#b8bcb2] p-3 border border-[#888888] text-xs font-bold" id="logs-pagination-toolbar">
               <button
                 id="btn-logs-page-prev"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-4 py-2 bg-white border border-gray-100 rounded-xl font-extrabold hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+                className="h-8 px-3 bg-[#c3c6bb] border border-[#222222] font-bold text-[#000000] hover:bg-[#222222] hover:text-[#c3c6bb] transition-colors cursor-pointer disabled:opacity-40"
               >
-                الصفحة السابقة
+                السابقة
               </button>
-              <span className="text-gray-500 text-[11px] font-extrabold">
-                صفحة <span className="text-slate-900 font-black">{currentPage}</span> من <span className="text-slate-900 font-black">{totalPages}</span> (إجمالي {filteredLogs.length} سجل رقابة)
+              <span className="text-[#000000] text-xs font-bold">
+                صفحة {currentPage} من {totalPages} ({filteredLogs.length} سجل)
               </span>
               <button
                 id="btn-logs-page-next"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-4 py-2 bg-white border border-gray-100 rounded-xl font-extrabold hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+                className="h-8 px-3 bg-[#c3c6bb] border border-[#222222] font-bold text-[#000000] hover:bg-[#222222] hover:text-[#c3c6bb] transition-colors cursor-pointer disabled:opacity-40"
               >
-                الصفحة التالية
+                التالية
               </button>
             </div>
           )}
         </div>
       ) : (
-        <div className="bg-white p-16 text-center text-[#222] rounded-3xl border border-gray-150 shadow-sm" id="logs-empty-view">
-          <HardDrive size={38} className="mx-auto mb-2.5 text-[#222]" />
-          <p className="text-xs font-bold">لا تتوفر أي سجلات رقابية متوافقة مع المحددات الحالية.</p>
+        <div className="bg-[#c3c6bb] p-12 text-center text-[#000000] border border-[#222222]" id="logs-empty-view">
+          <HardDrive size={32} strokeWidth={1.5} className="mx-auto mb-2 text-[#222222]" />
+          <p className="text-xs font-bold">لا توجد سجلات مطابقة.</p>
         </div>
       )}
     </div>
