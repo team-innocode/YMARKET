@@ -67,6 +67,12 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
   const [licensePhone, setLicensePhone] = useState("");
   const [licenseAddress, setLicenseAddress] = useState("");
   const [maxDevices, setMaxDevices] = useState("1");
+  const [durationUnit, setDurationUnit] = useState("days");
+  const [startsAt, setStartsAt] = useState("");
+  const [graceDays, setGraceDays] = useState("0");
+  const [reminderDays, setReminderDays] = useState("7");
+  const [trialLicense, setTrialLicense] = useState(false);
+  const [autoRenew, setAutoRenew] = useState(false);
   const [managedLicenses, setManagedLicenses] = useState<any[]>([]);
 
   // User Control State
@@ -114,7 +120,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
     const response = await fetch(licenseEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "issue", developerPassword: "yrcode", locationCode, locationName, ownerName, phone: licensePhone, address: licenseAddress, maxDevices: Number(maxDevices), deviceId: licenseDeviceId || null, days: Number(licenseDays), licenseId }),
+      body: JSON.stringify({ action: "issue", developerPassword: "yrcode", locationCode, locationName, ownerName, phone: licensePhone, address: licenseAddress, maxDevices: Number(maxDevices), deviceId: licenseDeviceId || null, durationValue: Number(licenseDays), durationUnit, startsAt: startsAt || undefined, graceDays: Number(graceDays), reminderDays: Number(reminderDays), trial: trialLicense, autoRenew, licenseId }),
     });
     const data = await response.json();
     setLicenseToken(data.token || "");
@@ -450,7 +456,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
           <div className="bg-[#c3c6bb] p-5 border border-[#222222] space-y-4">
             <div>
               <h3 className="text-xs font-black text-[#000000]">إدارة المتاجر والتراخيص</h3>
-              <p className="text-xs text-[#555555] mt-1">أنشئ ملفًا مستقلًا لكل متجر، وحدد الأجهزة والمدة والحالة.</p>
+              <p className="text-xs text-[#555555] mt-1">أنشئ ملفًا مستقلًا لكل متجر، وحدد الأجهزة والمدة والبداية وفترة السماح والحالة.</p>
             </div>
             <form onSubmit={issueLicense} className="grid grid-cols-1 md:grid-cols-4 gap-2">
               <input value={locationCode} onChange={(event) => setLocationCode(event.target.value)} placeholder="كود المتجر" dir="ltr" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" required />
@@ -461,14 +467,20 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
               <input value={licenseDeviceId} onChange={(event) => setLicenseDeviceId(event.target.value)} placeholder="معرّف الجهاز (اختياري)" dir="ltr" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-mono" />
               <input value={licenseId} onChange={(event) => setLicenseId(event.target.value)} placeholder="ملاحظات الترخيص" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
               <input type="number" min="1" value={maxDevices} onChange={(event) => setMaxDevices(event.target.value)} placeholder="عدد الأجهزة" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
-              <input type="number" min="1" value={licenseDays} onChange={(event) => setLicenseDays(event.target.value)} placeholder="المدة بالأيام" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
+              <input type="number" min="1" value={licenseDays} onChange={(event) => setLicenseDays(event.target.value)} placeholder="قيمة المدة" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
+              <select value={durationUnit} onChange={(event) => setDurationUnit(event.target.value)} className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold"><option value="days">أيام</option><option value="weeks">أسابيع</option><option value="months">شهور</option><option value="years">سنوات</option></select>
+              <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" title="بداية الاشتراك" />
+              <input type="number" min="0" value={graceDays} onChange={(event) => setGraceDays(event.target.value)} placeholder="فترة السماح بعد الانتهاء" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
+              <input type="number" min="0" value={reminderDays} onChange={(event) => setReminderDays(event.target.value)} placeholder="تنبيه قبل الانتهاء" className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold" />
+              <label className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={trialLicense} onChange={(event) => setTrialLicense(event.target.checked)} />تجربة مجانية</label>
+              <label className="h-9 px-3 bg-[#b8bcb2] border border-[#888888] text-xs font-bold flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={autoRenew} onChange={(event) => setAutoRenew(event.target.checked)} />تجديد تلقائي</label>
               <button type="submit" className="md:col-span-4 h-10 bg-[#222222] text-[#c3c6bb] text-xs font-black cursor-pointer">إضافة متجر وإنشاء ترخيص</button>
             </form>
             {licenseMessage && <p className="text-xs font-bold">{licenseMessage}</p>}
             {licenseToken && <textarea value={licenseToken} readOnly rows={3} dir="ltr" className="w-full bg-[#222222] text-[#c3c6bb] border border-[#000000] p-3 font-mono text-[10px]" />}
             <div className="overflow-x-auto border border-[#888888]">
-              <table className="w-full text-right text-xs min-w-[850px]"><thead><tr className="bg-[#222222] text-[#c3c6bb]"><th className="p-2">المتجر</th><th className="p-2">الحالة</th><th className="p-2">الجهاز</th><th className="p-2">الانتهاء</th><th className="p-2">الإجراءات</th></tr></thead><tbody>
-                {managedLicenses.map((license) => <tr key={license.id} className="border-b border-[#888888]"><td className="p-2 font-bold">{license.merchant_locations?.name || "-"}<div className="text-[10px] font-mono">{license.merchant_locations?.location_code}</div></td><td className="p-2">{license.status}</td><td className="p-2 font-mono text-[10px]">{license.device_id || "غير مرتبط"}</td><td className="p-2">{new Date(license.expires_at).toLocaleDateString("ar-EG")}</td><td className="p-2 flex gap-2"><button type="button" onClick={() => manageLicense(license, "update")} className="px-2 py-1 bg-[#222222] text-[#c3c6bb] cursor-pointer">{license.status === "active" ? "إيقاف" : "تفعيل"}</button><button type="button" onClick={() => manageLicense(license, "renew")} className="px-2 py-1 border border-[#222222] cursor-pointer">تجديد 30 يومًا</button><button type="button" onClick={() => manageLicense(license, "reset_device")} className="px-2 py-1 border border-[#222222] cursor-pointer">إعادة تعريف الجهاز</button></td></tr>)}
+              <table className="w-full text-right text-xs min-w-[1050px]"><thead><tr className="bg-[#222222] text-[#c3c6bb]"><th className="p-2">المتجر</th><th className="p-2">الحالة</th><th className="p-2">النوع</th><th className="p-2">البداية</th><th className="p-2">الانتهاء</th><th className="p-2">فترة السماح</th><th className="p-2">الجهاز</th><th className="p-2">الإجراءات</th></tr></thead><tbody>
+                {managedLicenses.map((license) => <tr key={license.id} className="border-b border-[#888888]"><td className="p-2 font-bold">{license.merchant_locations?.name || "-"}<div className="text-[10px] font-mono">{license.merchant_locations?.location_code}</div></td><td className="p-2">{license.status}</td><td className="p-2">{license.trial ? "تجريبي" : "اشتراك"}{license.auto_renew ? <div className="text-[10px]">تجديد تلقائي</div> : null}</td><td className="p-2">{license.starts_at ? new Date(license.starts_at).toLocaleDateString("ar-EG") : "-"}</td><td className="p-2">{license.expires_at ? new Date(license.expires_at).toLocaleDateString("ar-EG") : "-"}</td><td className="p-2">{license.grace_until ? new Date(license.grace_until).toLocaleDateString("ar-EG") : "-"}</td><td className="p-2 font-mono text-[10px]">{license.device_id || "غير مرتبط"}</td><td className="p-2 flex gap-2"><button type="button" onClick={() => manageLicense(license, "update")} className="px-2 py-1 bg-[#222222] text-[#c3c6bb] cursor-pointer">{license.status === "active" ? "إيقاف" : "تفعيل"}</button><button type="button" onClick={() => manageLicense(license, "renew")} className="px-2 py-1 border border-[#222222] cursor-pointer">تجديد 30 يومًا</button><button type="button" onClick={() => manageLicense(license, "reset_device")} className="px-2 py-1 border border-[#222222] cursor-pointer">إعادة تعريف الجهاز</button></td></tr>)}
               </tbody></table>
             </div>
           </div>
