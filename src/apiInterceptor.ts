@@ -18,12 +18,24 @@ const probeBackend = async (): Promise<boolean> => {
   // If we are clearly on a static/serverless domain, bypass probe and use mock instantly.
   const hostname = window.location.hostname;
   if (
-    hostname.includes("vercel.app") ||
     hostname.includes("netlify.app") ||
     hostname.includes("github.io") ||
-    hostname.includes("localhost") === false && !hostname.match(/^\d+\.\d+\.\d+\.\d+$/) && !hostname.includes("run.app")
+    hostname.includes("localhost") === false && !hostname.match(/^\d+\.\d+\.\d+\.\d+$/) && !hostname.includes("run.app") && !hostname.includes("vercel.app")
   ) {
     console.warn("[API Interceptor] Static hosting detected. Standardizing to Browser Local persistence (localStorage).");
+    window.__useLocalMockAPI = true;
+    return true;
+  }
+
+  // Vercel has a real license API. Do not switch it to the browser mock database.
+  if (hostname.includes("vercel.app")) {
+    try {
+      const licenseApi = await fetch("/api/license", { method: "GET" });
+      if (licenseApi.ok) return false;
+    } catch {
+      // Fall through to the local mock when the hosted API is unavailable.
+    }
+    console.warn("[API Interceptor] Hosted license API unavailable. Enabling browser fallback.");
     window.__useLocalMockAPI = true;
     return true;
   }
@@ -270,7 +282,7 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
 
         // Fallback for unconfigured mock routes
         console.warn(`[Mock API Handler] Configuration missing for route: ${method} ${urlPath}`);
-        return createMockResponse({ success: false, error: "Mock API Route Unconfigured" }, 404);
+        return createMockResponse({ success: false, error: "المسار غير مهيأ في وضع التشغيل المحلي." }, 404);
       } catch (err: any) {
         console.error(`[Mock API Handler] Failed logic processing:`, err);
         return createMockResponse({ success: false, error: err.message }, 500);
