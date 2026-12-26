@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Users, Plus, Shield, ShieldCheck, Edit2, Trash2, X, AlertTriangle, CheckCircle, Key, Info } from "lucide-react";
+import { Users, Plus, Shield, ShieldCheck, Edit2, Trash2, X, AlertTriangle, CheckCircle } from "lucide-react";
 import { User } from "../types";
 
 interface UsersProps {
@@ -20,7 +20,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"admin" | "cashier" | "storekeeper">("cashier");
+  const [role, setRole] = useState<"admin" | "cashier" | "storekeeper" | "developer">("cashier");
   
   // Permissions state array
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -64,7 +64,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
     setPassword("");
     setName("");
     setRole("cashier");
-    setPermissions(["sales"]); // Default for cashier
+    setPermissions(["sales"]);
     setError("");
     setShowModal(true);
   };
@@ -72,7 +72,7 @@ export default function UsersManagement({ currentUser }: UsersProps) {
   const handleOpenEdit = (user: User) => {
     setSelectedUser(user);
     setUsername(user.username);
-    setPassword(""); // Do NOT preload password for edit
+    setPassword("");
     setName(user.name);
     setRole(user.role);
     setPermissions(user.permissions || []);
@@ -131,6 +131,12 @@ export default function UsersManagement({ currentUser }: UsersProps) {
   };
 
   const handleDelete = async (id: number) => {
+    const target = users.find(u => u.id === id);
+    if (target?.username === "innocode") {
+      alert("خطأ: لا يمكن حذف حساب مبرمج النظام الحصري.");
+      return;
+    }
+
     if (id === currentUser?.id) {
       alert("خطأ: لا يمكنك حذف حسابك الذي تسجل به حالياً.");
       return;
@@ -155,116 +161,121 @@ export default function UsersManagement({ currentUser }: UsersProps) {
   };
 
   return (
-    <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto space-y-4 md:space-y-6 font-sans select-none scrollbar-none" id="users-view" style={{ direction: "rtl" }}>
+    <div className="w-full space-y-6 select-none font-sans" id="users-view" style={{ direction: "rtl" }}>
       {/* Header section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 md:p-6 rounded-3xl border border-gray-100 shadow-sm">
-        <div className="text-right">
-          <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
-            <Users className="text-slate-950" />
-            <span>إدارة شؤون موظفي الكاشير والمستخدمين</span>
+      <div className="bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#000000] flex items-center gap-2">
+            <Users size={20} strokeWidth={1.5} />
+            <span>إدارة الحسابات وصلاحيات الوصول</span>
           </h2>
-          <p className="text-xs text-slate-900 font-extrabold mt-1">تعديل صلاحيات بائعي الكشك، إعادة تعيين كلمات المرور، وربط البوابات المالية بكل أمان</p>
+          <p className="text-xs text-[#555555] font-semibold mt-1">إضافة المستخدمين وتخصيص الصلاحيات وأدوار العمل</p>
         </div>
 
-        {currentUser?.role === "admin" && (
+        { (currentUser?.role === "admin" || currentUser?.permissions?.includes("users")) && (
           <button
             id="btn-add-user"
             onClick={handleOpenAdd}
-            className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-5 rounded-xl text-xs transition-with shadow-md cursor-pointer"
+            className="h-9 px-4 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center gap-2 cursor-pointer shrink-0"
           >
-            <Plus size={16} />
+            <Plus size={16} strokeWidth={1.5} />
             <span>تسجيل مستخدم جديد</span>
           </button>
         )}
       </div>
 
       {success && (
-        <div className="bg-slate-950 border-r-4 border-slate-700 p-4 rounded-xl text-white text-sm flex items-center gap-3 shadow-md shadow-slate-950/10" id="users-success">
-          <CheckCircle size={18} />
-          <p className="font-semibold text-right">{success}</p>
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="users-success">
+          <CheckCircle size={16} strokeWidth={1.5} className="text-[#000000] shrink-0" />
+          <p>{success}</p>
         </div>
       )}
 
       {error && !showModal && (
-        <div className="bg-red-50 border-r-4 border-red-500 p-4 rounded-xl text-red-700 text-sm flex items-center gap-3" id="users-error">
-          <AlertTriangle size={18} />
-          <p className="font-semibold text-right">{error}</p>
+        <div className="bg-[#c3c6bb] border border-[#222222] p-3 text-[#000000] text-xs flex items-center gap-2 font-bold" id="users-error">
+          <AlertTriangle size={16} strokeWidth={1.5} className="text-[#222222] shrink-0" />
+          <p>{error}</p>
         </div>
       )}
 
-      {/* Main Staff grid cards */}
+      {/* Staff 12-Column Grid */}
       {loading ? (
-        <div className="p-12 text-center text-[#222] font-bold">جاري تحميل موظفي الكاشير والمخازن...</div>
+        <div className="p-12 text-center text-[#555555] font-bold text-xs">جاري تحميل حسابات المستخدمين...</div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="users-grid">
-          {users.map((u) => (
+        <div className="grid grid-cols-12 gap-4" id="users-grid">
+          {users
+            .filter((u) => u.username !== "innocode" || currentUser?.username === "innocode")
+            .map((u) => (
             <div
               key={u.id}
-              className="bg-white rounded-3xl p-5 md:p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              className="col-span-12 sm:col-span-6 lg:col-span-4 bg-[#c3c6bb] p-4 border border-[#222222] flex flex-col justify-between space-y-4"
               id={`user-card-${u.id}`}
             >
-              {currentUser?.role === "admin" && (
-                <div className="absolute top-4 left-4 flex gap-1.5">
-                  <button
-                    id={`btn-edit-user-${u.id}`}
-                    onClick={() => handleOpenEdit(u)}
-                    className="p-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg cursor-pointer"
-                    title="تعديل حساب"
-                  >
-                    <Edit2 size={13} />
-                  </button>
-                  <button
-                    id={`btn-delete-user-${u.id}`}
-                    onClick={() => handleDelete(u.id)}
-                    className="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/40 rounded-lg cursor-pointer"
-                    title="حذف حساب"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+              <div className="flex justify-between items-start pb-3 border-b border-[#888888]">
+                <div>
+                  <h4 className="font-extrabold text-sm text-[#000000]">{u.name}</h4>
+                  <p className="text-xs text-[#555555] font-mono">@{u.username}</p>
                 </div>
-              )}
 
-              <div className="text-right space-y-3">
-                <div className="flex items-center gap-2 justify-end mb-1">
-                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${u.role === "admin" ? "bg-slate-950 text-white border border-slate-900" : u.role === "cashier" ? "bg-slate-200 text-slate-800" : "bg-slate-150 text-slate-600"}`}>
-                    {u.role === "admin" ? "مدير النظام العام" : u.role === "cashier" ? "كاشير المبيعات" : "أمين المخزن"}
+                {(currentUser?.role === "admin" || currentUser?.permissions?.includes("users") || currentUser?.role === "developer") && (
+                  <div className="flex gap-1">
+                    <button
+                      id={`btn-edit-user-${u.id}`}
+                      onClick={() => handleOpenEdit(u)}
+                      className="w-7 h-7 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] transition-colors cursor-pointer"
+                      title="تعديل"
+                    >
+                      <Edit2 size={14} strokeWidth={1.5} />
+                    </button>
+                    {u.username !== "innocode" && (
+                      <button
+                        id={`btn-delete-user-${u.id}`}
+                        onClick={() => handleDelete(u.id)}
+                        className="w-7 h-7 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] transition-colors cursor-pointer"
+                        title="حذف"
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3 text-xs font-bold text-[#000000]">
+                <div className="flex items-center justify-between bg-[#b8bcb2] p-2 border border-[#888888]/40">
+                  <span className="text-[#555555]">الدور الرئيسي:</span>
+                  <span>
+                    {u.role === "developer" ? "مبرمج النظام" : u.role === "admin" ? "مدير عام" : u.role === "cashier" ? "كاشير" : "أمين مخزن"}
                   </span>
-                  <Shield size={16} className="text-[#222]" />
                 </div>
 
-                <div className="space-y-0.5">
-                  <h4 className="font-extrabold text-gray-800 text-sm">{u.name}</h4>
-                  <p className="text-[11px] text-slate-800 font-mono font-bold">اسم المستخدم: @{u.username}</p>
-                </div>
-
-                {/* Display permissions list badges */}
-                <div className="pt-3 border-t border-slate-50">
-                  <p className="text-[9px] font-extrabold text-slate-800 mb-2 uppercase">الصلاحيات المصرحة</p>
-                  <div className="flex flex-wrap gap-1 justify-start">
+                <div className="pt-2 border-t border-[#888888]/40">
+                  <p className="text-xs font-bold text-[#555555] mb-2">الصلاحيات:</p>
+                  <div className="flex flex-wrap gap-1">
                     {u.role === "admin" ? (
-                      <span className="bg-yellow-500/10 text-yellow-700 text-[9px] font-extrabold px-2 py-0.5 rounded-full">صلاحية مطلقة كاملة</span>
+                      <span className="bg-[#222222] text-[#c3c6bb] text-xs font-bold px-2 py-0.5">صلاحيات عامة شاملة</span>
                     ) : u.permissions && u.permissions.length > 0 ? (
                       u.permissions.map((p, idx) => {
                         let label = p;
-                        if (p === "sales") label = "مبيعات";
-                        else if (p === "purchases") label = "مشتريات";
-                        else if (p === "items") label = "مخزن";
-                        else if (p === "suppliers") label = "موردين";
-                        else if (p === "reports") label = "تقارير";
-                        else if (p === "users") label = "مستخدمين";
-                        else if (p === "dashboard_stats") label = "أرقام رئيسية";
+                        if (p === "sales") label = "المبيعات";
+                        else if (p === "purchases") label = "المشتريات";
+                        else if (p === "items") label = "المخزن";
+                        else if (p === "suppliers") label = "الموردين";
+                        else if (p === "reports") label = "التقارير";
+                        else if (p === "users") label = "المستخدمين";
+                        else if (p === "dashboard_stats") label = "الإحصائيات";
                         else if (p === "view_purchases_invoices") label = "عرض المشتريات";
                         else if (p === "edit_invoice") label = "تعديل الفواتير";
                         else if (p === "delete_invoice") label = "حذف الفواتير";
-                        else if (p === "return_invoice") label = "مرتجع فواتير";
+                        else if (p === "return_invoice") label = "مرتجع الفواتير";
                         return (
-                          <span key={idx} className="bg-slate-100 text-slate-700 text-[9px] font-semibold px-2 py-0.5 rounded-full">
+                          <span key={idx} className="bg-[#b8bcb2] text-[#000000] text-xs font-bold px-2 py-0.5 border border-[#888888]/60">
                             {label}
                           </span>
                         );
                       })
                     ) : (
-                      <span className="text-red-500 text-[9px] font-bold">لا توجد صلاحيات معلنة</span>
+                      <span className="text-[#000000] text-xs font-bold">بدون صلاحيات إضافية</span>
                     )}
                   </div>
                 </div>
@@ -274,59 +285,57 @@ export default function UsersManagement({ currentUser }: UsersProps) {
         </div>
       )}
 
-      {/* User Form Add / Edit Modal */}
+      {/* User Form Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex justify-center items-center p-4 z-50 animate-fade-in" id="user-modal">
-          <div className="bg-white rounded-3xl w-full max-w-md border border-slate-100 shadow-2xl p-6 relative">
+        <div className="fixed inset-0 bg-[#000000]/60 flex justify-center items-center p-4 z-50" id="user-modal">
+          <div className="bg-[#c3c6bb] w-full max-w-md border border-[#222222] p-4 relative space-y-4 max-h-[90vh] overflow-y-auto">
             <button
               id="btn-close-user-modal"
               onClick={() => setShowModal(false)}
-              className="absolute top-4 left-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-[#222] hover:text-gray-600 transition-all cursor-pointer"
+              className="absolute top-3 left-3 w-8 h-8 flex items-center justify-center bg-[#b8bcb2] hover:bg-[#222222] hover:text-[#c3c6bb] border border-[#888888] text-[#000000] cursor-pointer"
             >
               <X size={16} />
             </button>
 
-            <h3 className="text-base font-black text-gray-800 text-right mb-4">
-              {selectedUser ? `تعديل صلاحيات: ${selectedUser.name}` : "تسجيل مستخدم نظام جديد بالفرع"}
+            <h3 className="text-sm font-black text-[#000000] text-right border-b border-[#888888] pb-2">
+              {selectedUser ? `تعديل الحساب: ${selectedUser.name}` : "تسجيل مستخدم جديد"}
             </h3>
 
             {error && (
-              <div className="mb-4 bg-red-50 border-r-3 border-red-500 p-3 rounded-xl text-red-700 text-xs text-right">
-                <p className="font-semibold">{error}</p>
+              <div className="bg-[#b8bcb2] border border-[#222222] p-2 text-[#000000] text-xs text-right font-bold">
+                <p>{error}</p>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-right">
-              {/* Display Name */}
+            <form onSubmit={handleSubmit} className="space-y-3 text-right text-xs font-bold">
               <div>
-                <label className="block text-xs font-extrabold text-slate-800 mb-1">الاسم الكامل للموظف</label>
+                <label className="block text-[#000000] mb-1">الاسم الكامل للموظف</label>
                 <input
                   id="modal-user-displayname"
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: يوسف رأفت الكاشير"
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 text-right text-xs focus:outline-none focus:ring-2 focus:ring-slate-950/20"
+                  placeholder="اسم الموظف..."
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                 />
               </div>
 
-              {/* Username & Password */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-800 mb-1">اسم المستخدم</label>
+                  <label className="block text-[#000000] mb-1">اسم الدخول</label>
                   <input
                     id="modal-user-username"
                     type="text"
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="التسجيل بالانكليزية"
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 text-left text-xs font-bold focus:outline-none"
+                    placeholder="اسم المستخدم"
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-800 mb-1">
+                  <label className="block text-[#000000] mb-1">
                     {selectedUser ? "كلمة المرور الجديدة" : "كلمة المرور"}
                   </label>
                   <input
@@ -335,15 +344,14 @@ export default function UsersManagement({ currentUser }: UsersProps) {
                     required={!selectedUser}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={selectedUser ? "اتركه خالياً لعدم التعديل" : "بين 6 لـ 20 رمز"}
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 text-left text-xs focus:outline-none"
+                    placeholder={selectedUser ? "تترك فارغة لتفادي التغيير" : "كلمة المرور"}
+                    className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                   />
                 </div>
               </div>
 
-              {/* Base Role selection */}
               <div>
-                <label className="block text-xs font-extrabold text-slate-800 mb-1">الدور الفعلي الأساسي</label>
+                <label className="block text-[#000000] mb-1">الدور الوظيفي الرئيسي</label>
                 <select
                   id="modal-user-role"
                   value={role}
@@ -358,34 +366,33 @@ export default function UsersManagement({ currentUser }: UsersProps) {
                       setPermissions(["purchases", "items", "suppliers"]);
                     }
                   }}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5 text-right text-xs"
+                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] cursor-pointer"
                 >
                   <option value="cashier">كاشير مبيعات</option>
-                  <option value="storekeeper">أمين مستودع / مخزن</option>
-                  <option value="admin">مدير معزز كامل الصلاحيات</option>
+                  <option value="storekeeper">أمين مخزن</option>
+                  <option value="admin">مدير عام للنظام</option>
                 </select>
               </div>
 
-              {/* Custom Permissions checklists */}
               {role !== "admin" && (
-                <div className="pt-2 border-t border-slate-100">
-                  <label className="block text-xs font-extrabold text-slate-700 mb-2">الصلاحيات التفصيلية الممنوحة</label>
-                  <div className="space-y-2">
+                <div className="pt-2 border-t border-[#888888]">
+                  <label className="block text-[#000000] mb-2">الصلاحيات المخصصة:</label>
+                  <div className="space-y-1">
                     {availablePermissions.map((perm) => {
                       const isChecked = permissions.includes(perm.id);
                       return (
                         <label
                           key={perm.id}
-                          className="flex items-center gap-3 bg-slate-50 p-2 rounded-xl border border-slate-100/50 hover:bg-slate-100/50 cursor-pointer text-xs"
+                          className="flex items-center gap-2 bg-[#b8bcb2] p-2 border border-[#888888]/40 hover:bg-[#c3c6bb] cursor-pointer text-xs"
                         >
                           <input
                             id={`perm-checkbox-${perm.id}`}
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => togglePermission(perm.id)}
-                            className="w-4 h-4 text-slate-950 rounded border-gray-300 focus:ring-slate-950"
+                            className="w-4 h-4 accent-[#222222]"
                           />
-                          <span className="flex-1 text-right text-gray-700 font-semibold">{perm.label}</span>
+                          <span className="text-[#000000] font-bold">{perm.label}</span>
                         </label>
                       );
                     })}
@@ -396,10 +403,10 @@ export default function UsersManagement({ currentUser }: UsersProps) {
               <button
                 id="btn-save-user-submit"
                 type="submit"
-                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl text-xs transition-with flex items-center justify-center gap-1.5 mt-4 cursor-pointer"
+                className="w-full h-9 bg-[#222222] hover:bg-[#000000] text-[#c3c6bb] font-bold text-xs transition-colors flex items-center justify-center gap-x-4 gap-y-2 mt-2 cursor-pointer"
               >
-                <ShieldCheck size={16} />
-                <span>الموافقة وتحديث الصلاحيات</span>
+                <ShieldCheck size={16} strokeWidth={1.5} />
+                <span>حفظ بيانات الحساب</span>
               </button>
             </form>
           </div>
