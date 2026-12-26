@@ -10,6 +10,7 @@ let localServer;
 let mainWindow;
 let isQuitting = false;
 let serverLogHandle;
+let serverReady = false;
 
 function getBackupDirectory() {
   for (const drive of ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]) {
@@ -47,12 +48,16 @@ function startLocalServer() {
   });
   fs.appendFileSync(path.join(logsDir, "server-startup.log"), `\n[${new Date().toISOString()}] تشغيل محرك YMARKET\n`);
   localServer.on("exit", () => {
-    if (isQuitting) return;
+    if (isQuitting || !serverReady) return;
+    serverReady = false;
     setTimeout(async () => {
       startLocalServer();
-      await waitForLocalServer();
-      if (mainWindow && !mainWindow.isDestroyed()) {
+      const ready = await waitForLocalServer();
+      if (ready) serverReady = true;
+      if (ready && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.loadURL(`http://127.0.0.1:3000/${process.argv.includes("--developer") ? "?developer=1" : ""}`);
+      } else if (!ready) {
+        showStartupMessage("تعذر إعادة تشغيل YMARKET", "محرك النظام المحلي توقف.\nراجع ملف السجل داخل مجلد بيانات التطبيق.");
       }
     }, 500);
   });
@@ -110,6 +115,7 @@ app.whenReady().then(async () => {
   startLocalServer();
   const ready = await waitForLocalServer();
   if (ready) {
+    serverReady = true;
     const developerLaunch = process.argv.includes("--developer") ? "?developer=1" : "";
     mainWindow.loadURL(`http://127.0.0.1:3000/${developerLaunch}`);
   } else {
