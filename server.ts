@@ -45,7 +45,8 @@ async function startServer() {
 
       stored.lastObservedAt = new Date(now).toISOString();
       await writeEncryptedLicense(stored);
-      return res.json({ active: true, deviceId, offline: true, grace: now > expiresAt, ...stored });
+      const { token: _token, ...safeLicenseInfo } = stored;
+      return res.json({ active: true, deviceId, offline: true, grace: now > expiresAt, ...safeLicenseInfo });
     } catch (error: any) { return res.status(403).json({ active: false, deviceId, error: `Stored license unavailable: ${error.message}` }); }
   });
   app.post("/api/license/activate", async (req, res) => {
@@ -120,7 +121,7 @@ async function startServer() {
   async function readEncryptedLicense(): Promise<Record<string, any> | null> {
     if (fs.existsSync(licenseFile)) return decryptLicense(await fs.promises.readFile(licenseFile, "utf8"));
     if (fs.existsSync(legacyLicenseFile)) {
-      const legacy = JSON.parse(await fs.promises.readFile(legacyLicenseFile, "utf8"));
+      JSON.parse(await fs.promises.readFile(legacyLicenseFile, "utf8"));
       // Legacy files are never accepted for offline access; activation migrates them after a successful online check.
       throw new Error("Online activation is required to migrate this license");
     }
