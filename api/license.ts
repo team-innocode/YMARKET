@@ -17,6 +17,9 @@ function readToken(token: string) {
 }
 
 export default function handler(req: any, res: any) {
+  if (req.method === "GET") {
+    return res.status(200).json({ service: "YMARKET License API", status: "online", actions: ["validate", "issue"] });
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!secret()) return res.status(500).json({ error: "License service is not configured" });
   const { action, token, deviceId, licenseId, customerName, expiresAt, developerPassword } = req.body || {};
