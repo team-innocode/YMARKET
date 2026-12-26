@@ -725,7 +725,7 @@ export default function DeveloperPanel({ currentUser }: DeveloperPanelProps) {
           <div className="bg-[#c3c6bb] border border-[#222222] p-6 space-y-4">
             <div>
               <h2 className="text-sm font-black text-[#000000]">تحديث النظام</h2>
-              <p className="text-xs text-[#555555] mt-1 leading-relaxed">ارفع حزمة تحديث مبنية تحتوي على مجلد <span className="font-mono" dir="ltr">dist</span>. سيتم حفظ نسخة احتياطية قبل التحديث، ولن يتم لمس قاعدة البيانات أو الترخيص أو النسخ الاحتياطية.</p>
+              <p className="text-xs text-[#555555] mt-1 leading-relaxed">ارفع ملف المصدر المضغوط كما هو. التطبيق سيفك الضغط ويثبت الاعتمادات ويعمل البناء تلقائيًا، أو يقبل حزمة تشغيل جاهزة. سيتم حفظ نسخة احتياطية قبل التحديث، ولن يتم لمس قاعدة البيانات أو الترخيص أو النسخ الاحتياطية.</p>
             </div>
             <form onSubmit={installUpdate} className="grid grid-cols-1 md:grid-cols-3 gap-2">
               <input type="file" accept=".zip,application/zip" onChange={(event) => setUpdateFile(event.target.files?.[0] || null)} className="h-10 px-2 py-2 bg-[#b8bcb2] border border-[#888888] text-xs font-bold md:col-span-2" required />
