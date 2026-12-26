@@ -52,6 +52,13 @@
   "build": {
     "appId": "com.innocode.ymarket",
     "productName": "YMARKET",
+    "extraResources": [
+      {
+        "from": "builder",
+        "to": "builder",
+        "filter": ["**/*"]
+      }
+    ],
     "directories": {
       "output": "release",
       "buildResources": "assets"
