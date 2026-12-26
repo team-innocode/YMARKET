@@ -19,7 +19,7 @@ FunctionEnd
 
 Function YMarketPasswordPageLeave
   ${NSD_GetText} $YMarketPasswordInput $0
-  ${If} $0 != "innovation - in - every - line"
+  ${If} $0 != "#innocode-$"
     MessageBox MB_ICONSTOP "كلمة المرور غير صحيحة."
     Abort
   ${EndIf}
