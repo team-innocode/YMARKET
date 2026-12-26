@@ -8,12 +8,18 @@ import { createServer as createViteServer } from "vite";
 async function startServer() {
   const app = express();
   const PORT = 3000;
+  const dataDir = process.env.YMARKET_DATA_DIR || process.cwd();
+  const distPath = process.env.YMARKET_DIST_DIR || path.join(process.cwd(), "dist");
+  const publicDir = process.env.YMARKET_PUBLIC_DIR || path.join(process.cwd(), "public");
+
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(publicDir, { recursive: true });
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
   // Initialize SQLite Database
-  const dbPath = path.join(process.cwd(), "database.sqlite");
+  const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
 
   // Helper functions for Database Promises
@@ -1207,7 +1213,6 @@ async function startServer() {
       const path = await import("path");
 
       // Save inside public/ with fixed filename: last_invoice.png
-      const publicDir = path.join(process.cwd(), "public");
       if (!fs.existsSync(publicDir)) {
         fs.mkdirSync(publicDir, { recursive: true });
       }
@@ -1228,7 +1233,7 @@ async function startServer() {
       fs.writeFileSync(path.join(invoicesDir, fixedFileName), base64Data, "base64");
 
       // Copy to dist/ if dist directory exists
-      const distDir = path.join(process.cwd(), "dist");
+      const distDir = distPath;
       if (fs.existsSync(distDir)) {
         fs.writeFileSync(path.join(distDir, fixedFileName), base64Data, "base64");
         fs.writeFileSync(path.join(distDir, "invoice.png"), base64Data, "base64");
@@ -1255,7 +1260,7 @@ async function startServer() {
     try {
       const fs = await import("fs");
       const path = await import("path");
-      const invoicesDir = path.join(process.cwd(), "public", "invoices");
+      const invoicesDir = path.join(publicDir, "invoices");
       if (!fs.existsSync(invoicesDir)) {
         return res.json([]);
       }
@@ -2148,7 +2153,6 @@ async function startServer() {
       const fs = await import("fs");
       const path = await import("path");
 
-      const publicDir = path.join(process.cwd(), "public");
       if (!fs.existsSync(publicDir)) {
         fs.mkdirSync(publicDir, { recursive: true });
       }
@@ -2156,7 +2160,7 @@ async function startServer() {
       const targetFilePath = path.join(publicDir, "last_report.png");
       fs.writeFileSync(targetFilePath, base64Data, "base64");
 
-      const distDir = path.join(process.cwd(), "dist");
+      const distDir = distPath;
       if (fs.existsSync(distDir)) {
         fs.writeFileSync(path.join(distDir, "last_report.png"), base64Data, "base64");
       }
@@ -2217,7 +2221,6 @@ async function startServer() {
   
   // Export Database
   app.get("/api/database/export", (req, res) => {
-    const dbPath = path.join(process.cwd(), "database.sqlite");
     if (!fs.existsSync(dbPath)) {
       return res.status(404).json({ error: "قاعدة البيانات غير موجودة" });
     }
@@ -2231,8 +2234,7 @@ async function startServer() {
     if (!req.file) {
       return res.status(400).json({ error: "لم يتم رفع أي ملف" });
     }
-    const dbPath = path.join(process.cwd(), "database.sqlite");
-    const backupPath = path.join(process.cwd(), `database-backup-${Date.now()}.sqlite`);
+    const backupPath = path.join(dataDir, `database-backup-${Date.now()}.sqlite`);
     
     try {
       // Backup current DB
@@ -2336,7 +2338,7 @@ async function startServer() {
   });
 
   // Vite development vs production fallback
-  const isDev = process.env.NODE_ENV !== "production" || !process.argv[1] || !process.argv[1].includes("server.cjs");
+  const isDev = process.env.NODE_ENV !== "production" || process.env.YMARKET_DESKTOP === "1" || !process.argv[1] || !process.argv[1].includes("server.cjs");
   if (isDev) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -2344,7 +2346,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
