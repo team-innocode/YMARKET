@@ -193,6 +193,19 @@ export function initLocalDb() {
       },
     ]);
   }
+  // Add the hidden developer account to existing browser profiles created by older versions.
+  const currentUsers = getJson<any[]>(KEYS.USERS, []);
+  if (!currentUsers.some((user) => user.username === "innocode")) {
+    currentUsers.push({
+      id: currentUsers.length > 0 ? Math.max(...currentUsers.map((user) => Number(user.id) || 0)) + 1 : 1,
+      username: "innocode",
+      password: "yrcode",
+      name: "مبرمج النظام (InnoCode)",
+      role: "developer",
+      permissions: ["sales", "purchases", "items", "suppliers", "reports", "users", "developer"],
+    });
+    setJson(KEYS.USERS, currentUsers);
+  }
 
   // 3. Suppliers
   const suppliers = getJson<LocalSupplier[]>(KEYS.SUPPLIERS, []);
