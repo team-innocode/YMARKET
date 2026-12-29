@@ -189,13 +189,30 @@ async function startServer() {
 
   // حفظ نسخة SQLite غير متزامنة كل دقيقة حتى لا تتوقف الواجهة أثناء النسخ.
   let backupInProgress = false;
+  let lastBackupSignature = "";
+  const getDatabaseSignature = async () => {
+    const files = [dbPath, `${dbPath}-wal`, `${dbPath}-shm`];
+    const signature = [];
+    for (const file of files) {
+      try {
+        const stat = await fs.promises.stat(file);
+        signature.push(`${file}:${stat.size}:${stat.mtimeMs}`);
+      } catch {
+        signature.push(`${file}:missing`);
+      }
+    }
+    return signature.join("|");
+  };
   const createAutomaticBackup = async () => {
     if (backupInProgress || !fs.existsSync(dbPath)) return;
     backupInProgress = true;
     try {
+      const currentSignature = await getDatabaseSignature();
+      if (currentSignature === lastBackupSignature) return;
       await dbRun("PRAGMA wal_checkpoint(TRUNCATE)");
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       await fs.promises.copyFile(dbPath, path.join(backupsDir, `database-${stamp}.sqlite`));
+      lastBackupSignature = await getDatabaseSignature();
     } catch (error) {
       console.error("Automatic backup failed:", error);
     } finally {
