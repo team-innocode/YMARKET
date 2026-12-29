@@ -10,6 +10,28 @@ import { promisify } from "util";
 
 const execFileAsync = promisify(execFile);
 
+async function getHardwareIdentity(dataDir: string) {
+  const identity: Record<string, string> = {
+    hostname: os.hostname(),
+    platform: os.platform(),
+    arch: os.arch(),
+    dataDir,
+  };
+  if (process.platform !== "win32") return identity;
+  try {
+    const script = "$ErrorActionPreference='SilentlyContinue'; $machineGuid=(Get-ItemPropertyValue -Path 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name MachineGuid); $board=(Get-CimInstance Win32_BaseBoard | Select-Object -First 1 -ExpandProperty SerialNumber); $bios=(Get-CimInstance Win32_BIOS | Select-Object -First 1 -ExpandProperty SerialNumber); $disk=(Get-CimInstance Win32_DiskDrive | Where-Object { $_.Index -eq 0 } | Select-Object -First 1 -ExpandProperty SerialNumber); [PSCustomObject]@{ machineGuid=$machineGuid; boardSerial=$board; biosSerial=$bios; diskSerial=$disk } | ConvertTo-Json -Compress";
+    const result = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 8000, maxBuffer: 1024 * 1024 });
+    const values = JSON.parse(String(result.stdout || "{}"));
+    for (const key of ["machineGuid", "boardSerial", "biosSerial", "diskSerial"]) {
+      const value = String(values[key] || "").trim();
+      if (value && !/^to be filled|default string|unknown|null$/i.test(value)) identity[key] = value;
+    }
+  } catch {
+    // نستخدم بصمة النظام الأساسية إذا كانت قراءة معلومات العتاد غير متاحة.
+  }
+  return identity;
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
@@ -112,11 +134,49 @@ async function startServer() {
   const licenseApiUrl = process.env.YMARKET_LICENSE_API_URL || "https://ymarket-pos.vercel.app/api/license";
   fs.mkdirSync(backupsDir, { recursive: true });
 
-  const deviceId = crypto.createHash("sha256").update(`${os.hostname()}|${os.platform()}|${os.arch()}|${dataDir}`).digest("hex");
-  const licenseEncryptionKey = crypto.createHash("sha256").update(`YMARKET-OFFLINE-LICENSE|${deviceId}|innocode`).digest();
-  const installationEncryptionKey = crypto.createHash("sha256").update(`YMARKET-INSTALLATION|${deviceId}|innocode`).digest();
+  const legacyDeviceId = crypto.createHash("sha256").update(`${os.hostname()}|${os.platform()}|${os.arch()}|${dataDir}`).digest("hex");
+  const hardwareIdentity = await getHardwareIdentity(dataDir);
+  let deviceId = crypto.createHash("sha256").update(JSON.stringify(hardwareIdentity)).digest("hex");
+  let licenseEncryptionKey = crypto.createHash("sha256").update(`YMARKET-OFFLINE-LICENSE|${deviceId}|innocode`).digest();
+  let installationEncryptionKey = crypto.createHash("sha256").update(`YMARKET-INSTALLATION|${deviceId}|innocode`).digest();
   const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
   let installationLocked = false;
+
+  function decryptWithKey(value: string, key: Buffer, expectedVersion: string): Record<string, any> {
+    const [version, ivValue, tagValue, encryptedValue] = value.trim().split(".");
+    if (version !== expectedVersion || !ivValue || !tagValue || !encryptedValue) throw new Error("Invalid encrypted identity");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivValue, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagValue, "base64url"));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(encryptedValue, "base64url")), decipher.final()]).toString("utf8"));
+  }
+
+  async function preserveLegacyDeviceBinding() {
+    const legacyLicenseKey = crypto.createHash("sha256").update(`YMARKET-OFFLINE-LICENSE|${legacyDeviceId}|innocode`).digest();
+    const legacyInstallationKey = crypto.createHash("sha256").update(`YMARKET-INSTALLATION|${legacyDeviceId}|innocode`).digest();
+    try {
+      if (fs.existsSync(licenseFile)) {
+        const stored = decryptWithKey(await fs.promises.readFile(licenseFile, "utf8"), legacyLicenseKey, "YMARKET-LICENSE-V1");
+        if (stored.deviceId === legacyDeviceId) {
+          deviceId = legacyDeviceId;
+          licenseEncryptionKey = legacyLicenseKey;
+          installationEncryptionKey = legacyInstallationKey;
+          return;
+        }
+      }
+      if (fs.existsSync(installationFile)) {
+        const stored = decryptWithKey(await fs.promises.readFile(installationFile, "utf8"), legacyInstallationKey, "YMARKET-INSTALLATION-V1");
+        if (stored.deviceId === legacyDeviceId) {
+          deviceId = legacyDeviceId;
+          licenseEncryptionKey = legacyLicenseKey;
+          installationEncryptionKey = legacyInstallationKey;
+        }
+      }
+    } catch {
+      // ملف جديد أو ملف غير صالح: نستخدم البصمة القوية الجديدة.
+    }
+  }
+
+  await preserveLegacyDeviceBinding();
 
   function encryptInstallation(payload: Record<string, unknown>) {
     const iv = crypto.randomBytes(12);
