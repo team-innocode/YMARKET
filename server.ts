@@ -104,6 +104,7 @@ async function startServer() {
   // Initialize SQLite Database
   const dbPath = path.join(dataDir, "database.sqlite");
   const db = new sqlite3.Database(dbPath);
+  db.configure("busyTimeout", 5000);
   const backupsDir = process.env.YMARKET_BACKUP_DIR || path.join(dataDir, "backups");
   const licenseFile = path.join(dataDir, "license.dat");
   const installationFile = path.join(dataDir, "installation.dat");
@@ -212,6 +213,8 @@ async function startServer() {
       await dbRun("PRAGMA wal_checkpoint(TRUNCATE)");
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       await fs.promises.copyFile(dbPath, path.join(backupsDir, `database-${stamp}.sqlite`));
+      await fs.promises.rm(`${dbPath}-wal`, { force: true });
+      await fs.promises.rm(`${dbPath}-shm`, { force: true });
       lastBackupSignature = await getDatabaseSignature();
     } catch (error) {
       console.error("Automatic backup failed:", error);
@@ -247,6 +250,10 @@ async function startServer() {
       });
     });
   }
+
+  // تشغيل SQLite بدون ملفات WAL حتى تظل النسخة الاحتياطية ملفًا واحدًا فقط.
+  await dbRun("PRAGMA journal_mode=DELETE");
+  await dbRun("PRAGMA synchronous=FULL");
 
   // Set up Database Tables
   await dbRun(`
