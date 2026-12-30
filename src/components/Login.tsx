@@ -196,6 +196,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               أمين المخزن
             </button>
           </div>
+          <p className="mt-3 text-[10px] leading-relaxed text-center text-[#555555]">المدير: <span dir="ltr">admin / admin123</span> — الكاشير: <span dir="ltr">cashier / cashier123</span> — أمين المخزن: <span dir="ltr">store / store123</span></p>
         </div>
 
         <div className="mt-6 text-center text-[9px] font-mono text-[#666666]">
