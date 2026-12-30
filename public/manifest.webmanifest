@@ -1,0 +1,12 @@
+{
+  "name": "YMARKET - نظام إدارة المبيعات والمخزون",
+  "short_name": "YMARKET",
+  "description": "نظام عربي متكامل لإدارة المبيعات والمخزون والفواتير للمحلات التجارية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#b2b7af",
+  "theme_color": "#222222",
+  "icons": [{"src": "/ymarket-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
