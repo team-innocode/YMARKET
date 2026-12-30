@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#b2b7af"/>
+  <rect x="58" y="58" width="1084" height="514" fill="#c3c6bb" stroke="#222222" stroke-width="3"/>
+  <rect x="96" y="96" width="438" height="438" fill="#222222"/>
+  <rect x="135" y="135" width="360" height="360" fill="#c3c6bb"/>
+  <rect x="166" y="166" width="298" height="298" fill="#222222"/>
+  <path d="M202 218h226M202 315h226M202 412h226M226 198v238M315 198v238M404 198v238" stroke="#c3c6bb" stroke-width="7" opacity=".85"/>
+  <text x="315" y="302" text-anchor="middle" font-family="Arial,sans-serif" font-size="66" font-weight="700" letter-spacing="6" fill="#c3c6bb">Y</text>
+  <text x="315" y="368" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" letter-spacing="3" fill="#c3c6bb">MARKET</text>
+  <text x="610" y="245" font-family="Arial,sans-serif" font-size="72" font-weight="700" letter-spacing="8" fill="#222222">YMARKET</text>
+  <text x="610" y="330" font-family="Arial,sans-serif" font-size="38" fill="#222222">نظام إدارة المبيعات والمخزون</text>
+  <path d="M610 381h460" stroke="#222222" stroke-width="3"/>
+  <text x="610" y="445" font-family="Arial,sans-serif" font-size="29" fill="#444444">إدارة دقيقة • واجهة عربية • تشغيل موثوق</text>
+</svg>
