@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="28" fill="#222222"/>
+  <rect x="25" y="25" width="206" height="206" rx="18" fill="#c3c6bb"/>
+  <rect x="43" y="43" width="170" height="170" rx="10" fill="#222222"/>
+  <path d="M70 76h116M70 128h116M70 180h116" stroke="#c3c6bb" stroke-width="8" stroke-linecap="square"/>
+  <path d="M82 64v128M128 64v128M174 64v128" stroke="#c3c6bb" stroke-width="4" opacity=".75"/>
+  <text x="128" y="119" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="3" fill="#c3c6bb">Y</text>
+  <text x="128" y="158" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="2" fill="#c3c6bb">MARKET</text>
+</svg>
