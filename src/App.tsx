@@ -60,7 +60,7 @@ export default function App() {
     localStorage.setItem("supermarket_user_session", JSON.stringify(user));
     
     // Automatically route users based on primary roles
-    if (developerLaunch && user.role === "developer") {
+    if (user.role === "developer") {
       setActiveTab("developer");
     } else if (user.role === "admin" || user.role === "developer") {
       setActiveTab("dashboard");
