@@ -203,8 +203,12 @@ export function initLocalDb() {
   ];
   let usersChanged = false;
   for (const account of demoAccounts) {
-    if (!currentUsers.some((user) => user.username === account.username)) {
+    const existingIndex = currentUsers.findIndex((user) => user.username === account.username);
+    if (existingIndex === -1) {
       currentUsers.push({ id: currentUsers.length > 0 ? Math.max(...currentUsers.map((user) => Number(user.id) || 0)) + 1 : 1, ...account });
+      usersChanged = true;
+    } else if (currentUsers[existingIndex].password !== account.password || currentUsers[existingIndex].role !== account.role) {
+      currentUsers[existingIndex] = { ...currentUsers[existingIndex], ...account, id: currentUsers[existingIndex].id };
       usersChanged = true;
     }
   }
