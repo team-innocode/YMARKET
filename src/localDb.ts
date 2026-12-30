@@ -193,17 +193,22 @@ export function initLocalDb() {
       },
     ]);
   }
-  // Add the hidden developer account to existing browser profiles created by older versions.
+  // Add all demo accounts to existing browser profiles created by older versions.
   const currentUsers = getJson<any[]>(KEYS.USERS, []);
-  if (!currentUsers.some((user) => user.username === "innocode")) {
-    currentUsers.push({
-      id: currentUsers.length > 0 ? Math.max(...currentUsers.map((user) => Number(user.id) || 0)) + 1 : 1,
-      username: "innocode",
-      password: "yrcode",
-      name: "مبرمج النظام (InnoCode)",
-      role: "developer",
-      permissions: ["sales", "purchases", "items", "suppliers", "reports", "users", "developer"],
-    });
+  const demoAccounts = [
+    { username: "admin", password: "admin123", name: "أحمد المدير العام", role: "admin", permissions: ["sales", "purchases", "items", "suppliers", "reports", "users"] },
+    { username: "cashier", password: "cashier123", name: "محمود الكاشير", role: "cashier", permissions: ["sales"] },
+    { username: "store", password: "store123", name: "سعيد أمين المخزن", role: "storekeeper", permissions: ["purchases", "items", "suppliers"] },
+    { username: "innocode", password: "yrcode", name: "مبرمج النظام (InnoCode)", role: "developer", permissions: ["sales", "purchases", "items", "suppliers", "reports", "users", "developer"] },
+  ];
+  let usersChanged = false;
+  for (const account of demoAccounts) {
+    if (!currentUsers.some((user) => user.username === account.username)) {
+      currentUsers.push({ id: currentUsers.length > 0 ? Math.max(...currentUsers.map((user) => Number(user.id) || 0)) + 1 : 1, ...account });
+      usersChanged = true;
+    }
+  }
+  if (usersChanged) {
     setJson(KEYS.USERS, currentUsers);
   }
 
