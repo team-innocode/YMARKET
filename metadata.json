@@ -1,6 +1,6 @@
 {
   "name": "YMARKET",
-  "description": "Professional supermarket cashier and stock management system with interactive dashboard, barcode scanner support, and SQLite3 database integration.",
+  "description": "نظام ي ماركت لإدارة المبيعات والمخزون والفواتير للمحلات التجارية، بواجهة عربية واضحة وإدارة دقيقة للعمليات.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
