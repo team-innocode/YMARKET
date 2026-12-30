@@ -5,6 +5,7 @@ import { initLocalDb, dbMock } from "./localDb";
 declare global {
   interface Window {
     __useLocalMockAPI?: boolean;
+    __useHostedLicenseAPI?: boolean;
     __apiCheckPromise?: Promise<boolean>;
   }
 }
@@ -31,7 +32,11 @@ const probeBackend = async (): Promise<boolean> => {
   if (hostname.includes("vercel.app")) {
     try {
       const licenseApi = await fetch("/api/license", { method: "GET" });
-      if (licenseApi.ok) return false;
+      if (licenseApi.ok) {
+        window.__useHostedLicenseAPI = true;
+        window.__useLocalMockAPI = true;
+        return true;
+      }
     } catch {
       // Fall through to the local mock when the hosted API is unavailable.
     }
@@ -83,13 +88,16 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
       await window.__apiCheckPromise;
     }
 
-    if (window.__useLocalMockAPI) {
+    const cleanUrl = urlString.replace(/^(https?:\/\/[^/]+)?/, "");
+    const urlPath = cleanUrl.split("?")[0];
+    const shouldUseHostedLicenseAPI = Boolean(window.__useHostedLicenseAPI && urlPath === "/api/license");
+
+    if (window.__useLocalMockAPI && !shouldUseHostedLicenseAPI) {
       const method = init?.method?.toUpperCase() || "GET";
       const body = init?.body ? JSON.parse(init.body as string) : null;
       
       // Extract path of route
-      const cleanUrl = urlString.replace(/^(https?:\/\/[^/]+)?/, ""); // gets e.g. /api/auth/login
-      const urlPath = cleanUrl.split("?")[0];
+      // gets e.g. /api/auth/login
       const searchParams = new URLSearchParams(cleanUrl.split("?")[1] || "");
 
       console.log(`[Mock API Handler] Intercepted: ${method} ${urlPath}`, { body, searchParams });
