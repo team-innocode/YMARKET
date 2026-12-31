@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { hasNamedCustomer, money, type CreditInvoice } from "../credit";
+import CreditInvoiceNotice from "./CreditInvoiceNotice";
 import {
   ShoppingCart,
   Search,
@@ -69,6 +70,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const [discount, setDiscount] = useState(0);
   const [discountPercent, setDiscountPercent] = useState<number | string>(0);
   const [enteredPaid, setPaid] = useState<number | null>(null);
+  const [creditTitle, setCreditTitle] = useState("");
 
   // States
   const [loading, setLoading] = useState(false);
@@ -352,6 +354,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const clearCart = () => {
     setCart([]);
     setPaid(null);
+    setCreditTitle("");
     setDiscount(0);
     setDiscountPercent(0);
     if (barcodeInputRef.current) {
@@ -518,6 +521,7 @@ if (true) {
       total,
       paid: Math.min(money(paid), money(total)),
       remaining,
+      credit_title: remaining > 0 ? creditTitle : "",
       items: cart,
       created_by: currentUser?.name || "الكاشير",
       payment_method: paymentMethod
@@ -559,6 +563,7 @@ if (true) {
 
         setCart([]);
         setPaid(null);
+        setCreditTitle("");
         setDiscount(0);
         setDiscountPercent(0);
         if (remaining > 0) {
@@ -1014,6 +1019,7 @@ if (true) {
               </div>
             </div>
 
+            {remaining > 0 && <CreditInvoiceNotice value={creditTitle} onChange={setCreditTitle} />}
             {/* Submit */}
             <button
               onClick={handleSubmitInvoice}

@@ -7,7 +7,7 @@ import crypto from "crypto";
 import os from "os";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { creditPayment, invalidCreditPayment, creditBalanceChanged, lockedCreditInvoice, hasNamedCustomer, money } from "./src/credit";
+import { creditPayment, creditTitle, invalidCreditPayment, creditBalanceChanged, lockedCreditInvoice, hasNamedCustomer, money } from "./src/credit";
 
 const execFileAsync = promisify(execFile);
 
@@ -1460,9 +1460,9 @@ async function startServer() {
       // Wrap in manual SQLite transaction logic / sequence
       const created_at = new Date().toISOString();
       const { id: invoice_id } = await dbRun(`
-        INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-        VALUES (?, 'purchases', ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [invoice_number, date, supplier_name, payment_source, subtotal, tax, discount, total, paid, remaining, created_by, created_at]);
+        INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at, credit_title)
+        VALUES (?, 'purchases', ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [invoice_number, date, supplier_name, payment_source, subtotal, tax, discount, total, paid, remaining, created_by, created_at, creditTitle(req.body.credit_title, money(Number(total) - Number(paid)))]);
 
       // Look up supplier ID if available
       let supRecord = null;
@@ -1552,9 +1552,9 @@ async function startServer() {
       }
 
       const { id: invoice_id } = await dbRun(`
-        INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
-        VALUES (?, 'sales', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [invoice_number, date, customer_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at]);
+        INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at, credit_title)
+        VALUES (?, 'sales', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [invoice_number, date, customer_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at, creditTitle(req.body.credit_title, money(Number(total) - Number(paid)))]);
 
       for (const item of invoiceItems) {
         // We need original purchase_price to record cost_price for profit calculation!
@@ -2054,11 +2054,14 @@ async function startServer() {
   if (!invoiceColumns.some(column => column.name === "credit_payments")) {
     await dbRun("ALTER TABLE invoices ADD COLUMN credit_payments TEXT NOT NULL DEFAULT '[]'");
   }
+  if (!invoiceColumns.some(column => column.name === "credit_title")) {
+    await dbRun("ALTER TABLE invoices ADD COLUMN credit_title TEXT");
+  }
 
   app.get("/api/credit", async (_req, res) => {
     try {
       const rows = await dbAll(`
-        SELECT id, invoice_number, type, date, customer_supplier_name, total, paid,
+        SELECT id, invoice_number, type, date, customer_supplier_name, credit_title, total, paid,
                MAX(0, ROUND(total - COALESCE(paid, 0), 2)) AS remaining, credit_payments
         FROM invoices
         WHERE type IN ('sales', 'purchases') AND COALESCE(status, '') <> 'returned'

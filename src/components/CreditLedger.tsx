@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { creditSources, hasNamedCustomer, money, type CreditInvoice, type CreditPayment } from "../credit";
+import CreditInvoiceDetails from "./CreditInvoiceDetails";
 
 const currency = new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" });
-const timestamp = new Intl.DateTimeFormat("ar-EG", { dateStyle: "short", timeStyle: "short" });
 const control = "border border-[#888888] bg-[#b8bcb2] px-3 py-2";
 const action = "border border-[#222222] bg-[#222222] text-[#c3c6bb] px-3 py-2 font-bold disabled:opacity-50";
 
@@ -16,7 +16,9 @@ export default function CreditLedger({ operator }: { operator: string }) {
   const [invoices, setInvoices] = useState<CreditInvoice[]>([]);
   const [type, setType] = useState<CreditInvoice["type"]>("sales");
   const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("balance");
   const [search, setSearch] = useState("");
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [selected, setSelected] = useState<CreditInvoice | null>(null);
   const [amount, setAmount] = useState("");
   const [source, setSource] = useState<CreditPayment["source"]>("cash_register");
@@ -61,8 +63,13 @@ export default function CreditLedger({ operator }: { operator: string }) {
     if (filter === "settled" && account.remaining > 0) return false;
     const query = search.trim().toLowerCase();
     return account.name.toLowerCase().includes(query) ||
-      account.entries.some(invoice => invoice.invoice_number.toLowerCase().includes(query));
-  });
+      account.entries.some(invoice => [invoice.invoice_number, invoice.credit_title]
+        .some(value => value?.toLowerCase().includes(query)));
+  }).sort(([, a], [, b]) => sort === "name"
+    ? a.name.localeCompare(b.name, "ar")
+    : b.remaining - a.remaining);
+  const accountBalance = accounts.reduce((sum, [, account]) => sum + account.remaining, 0);
+  const openCount = accounts.filter(([, account]) => account.remaining > 0).length;
 
   function openPayment(invoice: CreditInvoice) {
     setError("");
@@ -101,16 +108,17 @@ export default function CreditLedger({ operator }: { operator: string }) {
   }
 
   return (
-    <section className="space-y-4 text-sm">
+    <section className="grid min-w-0 gap-4 text-sm">
       <header className="border border-[#222222] bg-[#c3c6bb] p-4">
         <h2 className="text-xl font-black">دفتر الأجل</h2>
         <p className="allow-wrap mt-1 text-[#444444]">حسابات العملاء والموردين، والفواتير المفتوحة وسجل تسديدها.</p>
       </header>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1">الحسابات
+      <div className="grid grid-cols-1 items-end gap-3 border border-[#888888] bg-[#c3c6bb] p-4 sm:grid-cols-2 xl:grid-cols-5">
+        <label className="grid min-w-0 gap-1">الحسابات
           <select className={control} value={type} onChange={event => {
             setType(event.target.value as CreditInvoice["type"]);
             setSelected(null);
+            setDetailId(null);
           }} disabled={busy}>
             <option value="sales">أجل العملاء</option>
             <option value="purchases">أجل الموردين</option>
@@ -123,7 +131,13 @@ export default function CreditLedger({ operator }: { operator: string }) {
             <option value="settled">مسددة</option>
           </select>
         </label>
-        <label className="grid min-w-0 flex-1 basis-48 gap-1">بحث بالاسم أو رقم الفاتورة
+        <label className="grid min-w-0 gap-1">ترتيب الحسابات
+          <select className={control} value={sort} onChange={event => setSort(event.target.value)}>
+            <option value="balance">الأعلى رصيدًا</option>
+            <option value="name">أبجديًا</option>
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1">الاسم أو العنوان أو الرقم
           <input className={control} value={search} onChange={event => setSearch(event.target.value)} />
         </label>
         <button type="button" className={control} disabled={busy || loading} onClick={() => {
@@ -133,7 +147,16 @@ export default function CreditLedger({ operator }: { operator: string }) {
           loadLedger().then(setInvoices).catch(() => setError("تعذر تحميل دفتر الأجل.")).finally(() => setLoading(false));
         }}>تحديث الدفتر</button>
       </div>
-      <p className="allow-wrap font-bold">{type === "sales" ? "إجمالي المستحق من العملاء" : "إجمالي المستحق للموردين"} · {currency.format(accounts.reduce((sum, [, account]) => sum + account.remaining, 0))}</p>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          [type === "sales" ? "إجمالي المستحق من العملاء" : "إجمالي المستحق للموردين", currency.format(accountBalance)],
+          ["الحسابات المفتوحة", openCount],
+          ["الحسابات المسددة", accounts.length - openCount],
+        ].map(([label, value]) => <div key={label} className="border border-[#888888] bg-[#c3c6bb] p-3">
+          <dt className="allow-wrap text-xs">{label}</dt>
+          <dd className="mt-1 font-bold">{value}</dd>
+        </div>)}
+      </dl>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="allow-wrap font-bold text-[#881b1b]">{error}</p>}
       {selected && (
@@ -153,7 +176,9 @@ export default function CreditLedger({ operator }: { operator: string }) {
         </form>
       )}
       {loading ? <p role="status">جارٍ تحميل الدفتر…</p> : visible.length === 0 && !error ? <p>لا توجد حسابات مطابقة.</p> : null}
-      {visible.map(([key, account]) => (
+      {visible.map(([key, account]) => {
+        const inspected = account.entries.find(invoice => invoice.id === detailId);
+        return (
         <details key={key} className="border border-[#888888] bg-[#c3c6bb]">
           <summary className="cursor-pointer p-3">
             <span className="inline-flex max-w-full flex-wrap gap-x-4 gap-y-1 align-middle">
@@ -164,34 +189,37 @@ export default function CreditLedger({ operator }: { operator: string }) {
           <div className="responsive-table-wrapper">
             <table className="text-right">
               <thead className="bg-[#222222] text-[#c3c6bb]">
-                <tr>{["الفاتورة", "التاريخ", "الإجمالي", "المدفوع", "المتبقي", "الدفعات"].map(label => <th scope="col" className="p-3" key={label}>{label}</th>)}</tr>
+                <tr>{["الفاتورة", "التاريخ", "الإجمالي", "المدفوع", "المتبقي", "الإجراءات"].map(label => <th scope="col" className="p-3" key={label}>{label}</th>)}</tr>
               </thead>
               <tbody>
                 {account.entries.map(invoice => (
                   <tr key={invoice.id}>
-                    <td className="p-3"><bdi>{invoice.invoice_number}</bdi></td>
+                    <td className="p-3">
+                      {invoice.credit_title && <div className="max-w-60 truncate font-bold" title={invoice.credit_title}>{invoice.credit_title}</div>}
+                      <bdi>{invoice.invoice_number}</bdi>
+                    </td>
                     <td className="p-3"><bdi>{invoice.date}</bdi></td>
                     <td className="p-3">{currency.format(invoice.total)}</td>
                     <td className="p-3">{currency.format(invoice.paid || 0)}</td>
                     <td className="p-3">{currency.format(invoice.remaining)}</td>
-                    <td className="space-y-2 p-3">
-                      {invoice.remaining > 0 ? <button className={action} type="button" disabled={busy || loading} onClick={() => openPayment(invoice)}>تسجيل دفعة</button> : <span>مسددة</span>}
-                      {invoice.payments.length > 0 && (
-                        <details>
-                          <summary className="cursor-pointer">سجل الدفعات</summary>
-                          <ul className="space-y-1 py-1">
-                            {invoice.payments.map(payment => <li key={payment.requestId}>{currency.format(payment.amount)} · {creditSources[payment.source]} · {timestamp.format(new Date(payment.createdAt))}{payment.createdBy && ` · ${payment.createdBy}`}</li>)}
-                          </ul>
-                        </details>
-                      )}
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <button type="button" className={control} aria-expanded={detailId === invoice.id}
+                          onClick={() => setDetailId(detailId === invoice.id ? null : invoice.id)}>
+                          {detailId === invoice.id ? "إغلاق التفاصيل" : "عرض التفاصيل"}
+                        </button>
+                        {invoice.remaining > 0 ? <button className={action} type="button" disabled={busy || loading} onClick={() => openPayment(invoice)}>تسجيل دفعة</button> : <span>مسددة</span>}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {inspected && <div className="p-3"><CreditInvoiceDetails key={inspected.id} entry={inspected} /></div>}
         </details>
-      ))}
+        );
+      })}
     </section>
   );
 }

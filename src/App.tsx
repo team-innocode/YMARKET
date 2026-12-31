@@ -126,7 +126,7 @@ export default function App() {
 
   return (
     <div
-      className="flex h-dvh w-full max-w-full min-w-0 bg-[#b2b7af] text-[#222222] overflow-hidden font-sans select-none"
+      className="workspace-shell h-dvh w-full max-w-full min-w-0 bg-[#b2b7af] text-[#222222] overflow-hidden font-sans select-none"
       id="app-container"
       style={{ direction: "rtl" }}
     >
@@ -158,7 +158,7 @@ export default function App() {
       <div className="flex-1 flex flex-col h-full min-w-0 max-w-full overflow-hidden bg-[#b2b7af]" id="app-main-viewport">
         
         {/* Top Control Bar - Structural Header */}
-        <div className="bg-[#c3c6bb] min-h-11 py-1.5 px-2.5 sm:px-4 md:px-6 flex justify-between items-center border-b border-[#222222] shrink-0 z-30 min-w-0 flex-wrap gap-1 print:hidden" id="top-enterprise-bar">
+        <div className="workspace-alignment bg-[#c3c6bb] min-h-11 py-1.5 flex justify-between items-center border-b border-[#222222] shrink-0 z-30 min-w-0 flex-wrap gap-1 print:hidden" id="top-enterprise-bar">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button 
               onClick={() => setIsMobileMenuOpen(true)}
@@ -187,9 +187,9 @@ export default function App() {
         </div>
 
         {/* Dynamic Target Viewport */}
-        <div className="flex-1 min-h-0 min-w-0 max-w-full overflow-y-auto flex flex-col w-full relative p-2 sm:p-4 md:p-6 lg:p-8" id="app-viewport-inner">
+        <main className="workspace-alignment flex-1 min-h-0 min-w-0 max-w-full overflow-y-auto flex flex-col w-full relative" id="app-viewport-inner">
           {renderActiveView()}
-        </div>
+        </main>
       </div>
     </div>
   );

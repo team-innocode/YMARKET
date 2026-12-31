@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { money } from "../credit";
+import CreditInvoiceNotice from "./CreditInvoiceNotice";
 import {
   TrendingDown,
   Plus,
@@ -63,6 +64,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   const [discount, setDiscount] = useState(0);
   const [discountPercent, setDiscountPercent] = useState<number | string>(0);
   const [enteredPaid, setPaid] = useState<number | null>(null);
+  const [creditTitle, setCreditTitle] = useState("");
 
   // States
   const [loading, setLoading] = useState(false);
@@ -192,6 +194,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
         e.preventDefault();
         setItems([]);
         setPaid(null);
+        setCreditTitle("");
       } 
       // Escape
       else if (key === "Escape" || key === "Esc") {
@@ -490,6 +493,7 @@ if (true) {
       paid,
       remaining,
       items,
+      credit_title: remaining > 0 ? creditTitle : "",
       created_by: currentUser?.name || "مسؤول المتجر"
     };
 
@@ -539,6 +543,7 @@ if (true) {
         setShowPrintModal(true);
         setItems([]);
         setPaid(null);
+        setCreditTitle("");
         setDiscount(0);
         generateInvoiceProps();
         handleReloadStock();
@@ -992,6 +997,7 @@ if (true) {
             </div>
           </div>
 
+          {remaining > 0 && <CreditInvoiceNotice value={creditTitle} onChange={setCreditTitle} />}
           <button
             id="btn-confirm-purchase-invoice"
             onClick={handleSubmit}

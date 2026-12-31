@@ -1,4 +1,4 @@
-import { creditBalanceChanged, creditPayment, hasNamedCustomer, invalidCreditPayment, lockedCreditInvoice, money, type CreditPayment } from "./credit";
+import { creditBalanceChanged, creditPayment, creditTitle, hasNamedCustomer, invalidCreditPayment, lockedCreditInvoice, money, type CreditPayment } from "./credit";
 
 // Local Browser Database (localStorage persistent SQLite replica)
 // This ensures 100% functionality when deployed to static or serverless environments (like Vercel)
@@ -51,6 +51,7 @@ export interface LocalInvoice {
   created_by: string;
   created_at: string;
   status?: string; // e.g. 'active', 'returned'
+  credit_title?: string | null;
   payments?: CreditPayment[];
 }
 
@@ -767,6 +768,7 @@ export const dbMock = {
       type: "purchases",
       date,
       customer_supplier_name: supplier_name,
+      credit_title: creditTitle(body.credit_title, money(Number(total) - Number(paid))),
       payment_source,
       subtotal: Number(subtotal),
       tax: Number(tax),
@@ -870,6 +872,7 @@ export const dbMock = {
       type: "sales",
       date,
       customer_supplier_name: customer_name,
+      credit_title: creditTitle(body.credit_title, money(Number(total) - Number(paid))),
       payment_source,
       sale_type,
       subtotal: Number(subtotal),

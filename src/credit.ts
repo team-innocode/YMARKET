@@ -12,6 +12,7 @@ export interface CreditInvoice {
   type: "sales" | "purchases";
   date: string;
   customer_supplier_name: string;
+  credit_title?: string | null;
   total: number;
   paid: number;
   remaining: number;
@@ -29,6 +30,10 @@ export const creditBalanceChanged = "المبلغ أكبر من الرصيد ا�
 
 export function money(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+export function creditTitle(value: unknown, remaining: number) {
+  return remaining > 0 && typeof value === "string" ? value.trim().slice(0, 120) || null : null;
 }
 
 export function hasNamedCustomer(name?: string) {
