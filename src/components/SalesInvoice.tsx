@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { hasNamedCustomer, money, type CreditInvoice } from "../credit";
 import CreditInvoiceNotice from "./CreditInvoiceNotice";
+import PaymentAmountShortcuts from "./PaymentAmountShortcuts";
 import {
   ShoppingCart,
   Search,
@@ -910,7 +911,7 @@ if (true) {
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="اسم العميل..."
-                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                className="payment-control"
               />
               <datalist id="sales-credit-customers">
                 {creditCustomers.map(name => <option key={name} value={name} />)}
@@ -928,7 +929,7 @@ if (true) {
                 <span className="font-mono">{(taxAmount || 0).toFixed(2)} ج.م</span>
               </div>
               <div className="pt-2 border-t border-[#888888] space-y-2">
-                <div className="flex justify-between items-center">
+                <label className="payment-adjustment">
                   <span className="text-[#000000] font-bold">الخصم (% نسبة):</span>
                   <input
                     type="number"
@@ -937,11 +938,11 @@ if (true) {
                     max="100"
                     value={discountPercent !== "" ? discountPercent : ""}
                     onChange={(e) => handleDiscountPercentChange(e.target.value)}
-                    className="w-24 h-7 bg-[#c3c6bb] border border-[#888888] text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+                    className="payment-control font-mono"
                     placeholder="0 %"
                   />
-                </div>
-                <div className="flex justify-between items-center">
+                </label>
+                <label className="payment-adjustment">
                   <span className="text-[#000000] font-bold">الخصم (قيمة ج.م):</span>
                   <input
                     ref={discountInputRef}
@@ -950,10 +951,10 @@ if (true) {
                     min="0"
                     value={discount || ""}
                     onChange={(e) => handleDiscountAmountChange(e.target.value)}
-                    className="w-24 h-7 bg-[#c3c6bb] border border-[#888888] text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+                    className="payment-control font-mono"
                     placeholder="0.00"
                   />
-                </div>
+                </label>
               </div>
             </div>
 
@@ -964,60 +965,54 @@ if (true) {
             </div>
 
             {/* Payment Options */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-              <div>
-                <label className="block text-[#000000] mb-1">طريقة الدفع</label>
+            <div className="payment-fields">
+              <label className="payment-field">
+                <span>طريقة الدفع</span>
                 <select
                   value={paymentMethod}
                   onChange={(e: any) => setPaymentMethod(e.target.value)}
-                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-2 text-right text-xs font-bold text-[#000000] cursor-pointer focus:outline-none focus:border-[#222222]"
+                  className="payment-control"
                 >
                   <option value="cash">نقداً (كاش)</option>
                   <option value="instapay">انستاباي</option>
                   <option value="visa">بطاقة بنكية</option>
                   <option value="vodafone">محفظة إلكترونية</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-[#000000] mb-1">الخزنة / الإيداع</label>
+              </label>
+              <label className="payment-field">
+                <span>الخزينة</span>
                 <select
                   value={paymentSource}
                   onChange={(e: any) => setPaymentSource(e.target.value)}
-                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-2 text-right text-xs font-bold text-[#000000] cursor-pointer focus:outline-none focus:border-[#222222]"
+                  className="payment-control"
                 >
                   <option value="cash_register">درج الكاشير</option>
                   <option value="main_safe">الخزنة الرئيسية</option>
                 </select>
-              </div>
+              </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-              <div>
-                <label className="block text-[#000000] mb-1">المدفوع</label>
+            <div className="payment-fields">
+              <label className="payment-field">
+                <span>المدفوع</span>
                 <input
                   ref={paidInputRef}
                   type="number"
                   step="0.01"
                   value={paid === 0 ? "" : paid}
                   onChange={(e) => setPaid(Number(e.target.value))}
-                  className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
+                  className="payment-control"
                   placeholder="0.00"
                 />
-                <div className="flex flex-wrap gap-1 mt-1">
-                  <button type="button" onClick={() => setPaid(null)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
-                  <button type="button" onClick={() => setPaid(0)} className="flex-1 px-2 py-1 border border-[#888888] text-[10px] font-bold">كامل المبلغ آجل</button>
-                  <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
-                  <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
-                  <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
-                </div>
-              </div>
-              <div>
-                <label className="block text-[#000000] mb-1">{change > 0 ? "الباقي للعميل" : "المتبقي على العميل"}</label>
-                <div className="w-full h-9 bg-[#b8bcb2] border border-[#888888] flex items-center justify-center font-bold font-mono">
+              </label>
+              <div className="payment-field">
+                <span>{change > 0 ? "الباقي للعميل" : "المتبقي على العميل"}</span>
+                <output className="payment-control payment-readout font-mono">
                   {(change || remaining).toFixed(2)}
-                </div>
+                </output>
               </div>
             </div>
+            <PaymentAmountShortcuts onSelect={setPaid} />
 
             {remaining > 0 && <CreditInvoiceNotice value={creditTitle} onChange={setCreditTitle} />}
             {/* Submit */}

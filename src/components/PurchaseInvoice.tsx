@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { money } from "../credit";
 import CreditInvoiceNotice from "./CreditInvoiceNotice";
+import PaymentAmountShortcuts from "./PaymentAmountShortcuts";
 import {
   TrendingDown,
   Plus,
@@ -930,17 +931,17 @@ if (true) {
             <span className="text-[#000000]">{(subtotal || 0).toFixed(2)} ج.م</span>
           </div>
 
-          <div className="flex justify-between items-center">
+          <label className="payment-adjustment">
             <span className="text-[#555555]">نسبة الضريبة (%):</span>
             <input
               type="number"
               value={taxRate}
               onChange={(e) => setTaxRate(Number(e.target.value))}
-              className="w-20 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
+              className="payment-control font-mono"
             />
-          </div>
+          </label>
 
-          <div className="flex justify-between items-center">
+          <label className="payment-adjustment">
             <span className="text-[#555555]">نسبة الخصم (%):</span>
             <input
               type="number"
@@ -949,12 +950,12 @@ if (true) {
               max="100"
               value={discountPercent !== "" ? discountPercent : ""}
               onChange={(e) => handleDiscountPercentChange(e.target.value)}
-              className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+              className="payment-control font-mono"
               placeholder="0 %"
             />
-          </div>
+          </label>
 
-          <div className="flex justify-between items-center">
+          <label className="payment-adjustment">
             <span className="text-[#555555]">قيمة الخصم (ج.م):</span>
             <input
               type="number"
@@ -962,40 +963,34 @@ if (true) {
               min="0"
               value={discount || ""}
               onChange={(e) => handleDiscountAmountChange(e.target.value)}
-              className="w-24 h-8 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222] font-mono"
+              className="payment-control font-mono"
               placeholder="0.00"
             />
-          </div>
+          </label>
 
           <div className="flex justify-between items-center pt-2 border-t border-[#888888] text-sm">
             <span className="text-[#000000] font-black">الإجمالي الكلي:</span>
             <span className="text-[#000000] font-black">{(total || 0).toFixed(2)} ج.م</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-1">
-            <div>
-              <label className="block text-[#555555] mb-1">المدفوع:</label>
+          <div className="payment-fields">
+            <label className="payment-field">
+              <span>المدفوع</span>
               <input
                 type="number"
                 value={paid}
                 onChange={(e) => setPaid(Number(e.target.value))}
-                className="w-full h-9 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
+                className="payment-control"
               />
-              <div className="flex flex-wrap gap-1 mt-1">
-                <button type="button" onClick={() => setPaid(null)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
-                <button type="button" onClick={() => setPaid(0)} className="flex-1 px-2 py-1 border border-[#888888] text-[10px] font-bold">كامل المبلغ آجل</button>
-                <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
-                <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
-                <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-[#555555] mb-1">المتبقي للمورد:</label>
-              <div className="w-full h-9 bg-[#b8bcb2]/60 border border-[#888888] flex items-center justify-center font-bold text-xs text-[#000000]">
+            </label>
+            <div className="payment-field">
+              <span>المتبقي للمورد</span>
+              <output className="payment-control payment-readout font-mono">
                 {(remaining || 0).toFixed(2)} ج.م
-              </div>
+              </output>
             </div>
           </div>
+          <PaymentAmountShortcuts onSelect={setPaid} />
 
           {remaining > 0 && <CreditInvoiceNotice value={creditTitle} onChange={setCreditTitle} />}
           <button

@@ -160,19 +160,25 @@ export default function CreditLedger({ operator }: { operator: string }) {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="allow-wrap font-bold text-[#881b1b]">{error}</p>}
       {selected && (
-        <form onSubmit={submitPayment} className="flex flex-wrap items-end gap-3 border border-[#222222] bg-[#c3c6bb] p-4">
-          <p className="allow-wrap w-full font-bold">{type === "sales" ? "تحصيل من العميل" : "دفع للمورد"} · {selected.customer_supplier_name} · {selected.invoice_number} · المتبقي {currency.format(selected.remaining)}</p>
-          <label className="grid gap-1">مبلغ الدفعة
-            <input ref={paymentAmount} className={control} dir="ltr" type="number" min="0.01" max={selected.remaining} step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} />
-          </label>
-          <label className="grid gap-1">الخزينة
-            <select className={control} value={source} onChange={event => setSource(event.target.value as CreditPayment["source"])} disabled={busy}>
-              <option value="cash_register">{creditSources.cash_register}</option>
-              <option value="main_safe">{creditSources.main_safe}</option>
-            </select>
-          </label>
-          <button className={action} disabled={busy}>{busy ? "جارٍ التسجيل…" : "تأكيد الدفعة"}</button>
-          <button type="button" className={control} disabled={busy} onClick={() => setSelected(null)}>إلغاء</button>
+        <form onSubmit={submitPayment} className="grid min-w-0 gap-3 border border-[#222222] bg-[#c3c6bb] p-4">
+          <p className="allow-wrap font-bold">{type === "sales" ? "تحصيل من العميل" : "دفع للمورد"} · {selected.customer_supplier_name} · <bdi>{selected.invoice_number}</bdi> · المتبقي {currency.format(selected.remaining)}</p>
+          <div className="payment-settlement">
+            <div className="payment-fields">
+              <label className="payment-field"><span>مبلغ الدفعة</span>
+                <input ref={paymentAmount} className="payment-control" dir="ltr" type="number" min="0.01" max={selected.remaining} step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} />
+              </label>
+              <label className="payment-field"><span>الخزينة</span>
+                <select className="payment-control" value={source} onChange={event => setSource(event.target.value as CreditPayment["source"])} disabled={busy}>
+                  <option value="cash_register">{creditSources.cash_register}</option>
+                  <option value="main_safe">{creditSources.main_safe}</option>
+                </select>
+              </label>
+            </div>
+            <div className="payment-fields">
+              <button className="payment-control payment-button payment-primary" disabled={busy}>{busy ? "جارٍ التسجيل…" : "تأكيد الدفعة"}</button>
+              <button type="button" className="payment-control payment-button" disabled={busy} onClick={() => setSelected(null)}>إلغاء</button>
+            </div>
+          </div>
         </form>
       )}
       {loading ? <p role="status">جارٍ تحميل الدفتر…</p> : visible.length === 0 && !error ? <p>لا توجد حسابات مطابقة.</p> : null}

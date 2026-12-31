@@ -9,7 +9,7 @@ export default function CreditInvoiceNotice({ value, onChange }: {
         عنوان مخصص للفاتورة في الدفتر (اختياري)
         <input type="text" maxLength={120} value={value}
           onChange={event => onChange(event.target.value)}
-          className="h-9 w-full border border-[#888888] bg-[#b8bcb2] px-3" />
+          className="payment-control" />
       </label>
     </div>
   );

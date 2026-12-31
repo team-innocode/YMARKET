@@ -131,6 +131,118 @@ textarea,
   padding-block: var(--workspace-gutter);
 }
 
+.payment-fields,
+.payment-settlement,
+.payment-presets,
+.payment-shortcuts {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.payment-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: end;
+}
+
+.payment-settlement {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: end;
+}
+
+.payment-presets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.payment-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.payment-field > span {
+  white-space: normal;
+}
+
+.payment-control {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding-inline: 0.5rem;
+  border: 1px solid #888888;
+  background-color: #b8bcb2;
+  color: #222222;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.payment-control[type="number"] {
+  appearance: textfield;
+  direction: ltr;
+  text-align: center;
+}
+
+.payment-control[type="number"]::-webkit-inner-spin-button,
+.payment-control[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+select.payment-control {
+  appearance: none;
+  padding-inline-end: 1.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, #222222 50%),
+    linear-gradient(135deg, #222222 50%, transparent 50%);
+  background-position: 0.65rem center, 0.9rem center;
+  background-size: 0.25rem 0.25rem;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+.payment-readout,
+.payment-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-button {
+  background-color: #c3c6bb;
+  cursor: pointer;
+}
+
+.payment-button:not(:disabled):hover {
+  background-color: #aeb3a9;
+}
+
+.payment-primary,
+.payment-primary:not(:disabled):hover {
+  border-color: #222222;
+  background-color: #222222;
+  color: #c3c6bb;
+}
+
+.payment-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.payment-control:focus-visible {
+  outline: 1px solid #222222;
+  outline-offset: 2px;
+}
+
+.payment-adjustment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 6rem);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.payment-adjustment > span {
+  white-space: normal;
+}
+
 .responsive-table-wrapper {
   width: 100%;
   max-width: 100%;
