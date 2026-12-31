@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { money } from "../credit";
 import {
   TrendingDown,
   Plus,
@@ -61,7 +62,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   const [taxRate, setTaxRate] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [discountPercent, setDiscountPercent] = useState<number | string>(0);
-  const [paid, setPaid] = useState(0);
+  const [enteredPaid, setPaid] = useState<number | null>(null);
 
   // States
   const [loading, setLoading] = useState(false);
@@ -190,6 +191,7 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
       else if ((e.altKey && (key === "7" || lowerKey === "c")) || key === "F10") {
         e.preventDefault();
         setItems([]);
+        setPaid(null);
       } 
       // Escape
       else if (key === "Escape" || key === "Esc") {
@@ -357,7 +359,8 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
   const taxAmount = (subtotal * taxRate) / 100;
   const total = Math.max(0, subtotal + taxAmount - discount);
-  const remaining = total - paid > 0 ? total - paid : 0;
+  const paid = enteredPaid ?? money(total);
+  const remaining = Math.max(0, money(total - paid));
 
   // Handle synchronized discount % and amount changes
   const handleDiscountAmountChange = (valStr: string) => {
@@ -396,10 +399,6 @@ export default function PurchaseInvoice({ currentUser }: PurchaseInvoiceProps) {
       setDiscountPercent(Number(((discount / subtotal) * 100).toFixed(2)));
     }
   }, [subtotal]);
-
-  useEffect(() => {
-    setPaid(total);
-  }, [total]);
 
   const saveReceiptAsImage = async () => {
     const node = document.getElementById("thermal-receipt-printable-area");
@@ -457,8 +456,13 @@ if (true) {
     setError("");
     setSuccess("");
 
-    if (!supplierName) {
-      setSupplierName("مورد عام / نقدي");
+    if (!supplierName.trim() || (remaining > 0 && supplierName === "مورد عام / نقدي")) {
+      setError("اختر المورد الفعلي قبل حفظ فاتورة الشراء الآجلة.");
+      return;
+    }
+    if (!Number.isFinite(paid) || paid < 0 || money(paid) > money(total)) {
+      setError("أدخل مبلغًا مدفوعًا بين الصفر وإجمالي الفاتورة.");
+      return;
     }
 
     if (items.length === 0) {
@@ -534,6 +538,7 @@ if (true) {
         setSuccess("تم تسجيل وحفظ فاتورة الاستيراد بنجاح، ورفع حصيلة المخزون تلقائيًا.");
         setShowPrintModal(true);
         setItems([]);
+        setPaid(null);
         setDiscount(0);
         generateInvoiceProps();
         handleReloadStock();
@@ -971,8 +976,9 @@ if (true) {
                 onChange={(e) => setPaid(Number(e.target.value))}
                 className="w-full h-9 bg-[#b8bcb2] border border-[#888888] text-center font-bold text-xs text-[#000000] focus:outline-none focus:border-[#222222]"
               />
-              <div className="flex gap-1 mt-1">
-                <button type="button" onClick={() => setPaid(total)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+              <div className="flex flex-wrap gap-1 mt-1">
+                <button type="button" onClick={() => setPaid(null)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                <button type="button" onClick={() => setPaid(0)} className="flex-1 px-2 py-1 border border-[#888888] text-[10px] font-bold">كامل المبلغ آجل</button>
                 <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
                 <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
                 <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>

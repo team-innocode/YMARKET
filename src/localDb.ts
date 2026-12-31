@@ -1,3 +1,5 @@
+import { creditBalanceChanged, creditPayment, hasNamedCustomer, invalidCreditPayment, lockedCreditInvoice, money, type CreditPayment } from "./credit";
+
 // Local Browser Database (localStorage persistent SQLite replica)
 // This ensures 100% functionality when deployed to static or serverless environments (like Vercel)
 
@@ -49,6 +51,7 @@ export interface LocalInvoice {
   created_by: string;
   created_at: string;
   status?: string; // e.g. 'active', 'returned'
+  payments?: CreditPayment[];
 }
 
 export interface LocalInvoiceItem {
@@ -86,6 +89,7 @@ export interface LocalExpense {
   date: string;
   category: string;
   notes: string;
+  payment_source?: string;
 }
 
 export interface LocalAudit {
@@ -685,6 +689,49 @@ export const dbMock = {
     }
     return invoices;
   },
+  getCreditInvoices: () => dbMock.getInvoices()
+    .filter(invoice => invoice.status !== "returned")
+    .map(invoice => ({
+      ...invoice,
+      remaining: Math.max(0, money(invoice.total - (invoice.paid || 0))),
+      payments: invoice.payments || [],
+    }))
+    .filter(invoice => invoice.remaining > 0 || invoice.payments.length > 0),
+
+  recordCreditPayment: (id: number, input: Partial<CreditPayment> | null) => {
+    const payment = creditPayment(input);
+    if (!payment) return { error: invalidCreditPayment, status: 400 };
+    const invoices = getJson<LocalInvoice[]>(KEYS.INVOICES, []);
+    const invoice = invoices.find(row => row.id === id && row.status !== "returned");
+    if (invoice?.payments?.some(row => row.requestId === payment.requestId)) return { success: true };
+    if (!invoice || money(invoice.total - (invoice.paid || 0)) < payment.amount) {
+      return { error: creditBalanceChanged, status: 409 };
+    }
+    invoice.paid = money((invoice.paid || 0) + payment.amount);
+    invoice.remaining = Math.max(0, money(invoice.total - invoice.paid));
+    invoice.payments = [...(invoice.payments || []), payment];
+    setJson(KEYS.INVOICES, invoices);
+    return { success: true };
+  },
+
+  getTreasury: () => {
+    const balances = { cash_register: 0, main_safe: 0 };
+    for (const invoice of dbMock.getInvoices()) {
+      if (invoice.status === "returned") continue;
+      const sign = invoice.type === "sales" ? 1 : -1;
+      const payments = invoice.payments || [];
+      const initial = (invoice.paid || 0) - payments.reduce((sum, payment) => sum + payment.amount, 0);
+      const source = invoice.payment_source;
+      if (source === "cash_register" || source === "main_safe") balances[source] += sign * initial;
+      for (const payment of payments) balances[payment.source] += sign * payment.amount;
+    }
+    for (const expense of dbMock.getExpenses()) {
+      const source = expense.payment_source || "cash_register";
+      if (source === "cash_register" || source === "main_safe") balances[source] -= expense.amount;
+    }
+    return { balances, transactions: [] };
+  },
+
   getInvoice: (id: number) => {
     const invoices = getJson<LocalInvoice[]>(KEYS.INVOICES, []);
     const invoice = invoices.find(i => i.id === id);
@@ -808,6 +855,10 @@ export const dbMock = {
       created_by,
     } = body;
 
+    if (money(Number(total) - Number(paid)) > 0 && !hasNamedCustomer(customer_name)) {
+      return { success: false, error: "اكتب اسم العميل لفتح حساب أجل." };
+    }
+
     const invoices = getJson<LocalInvoice[]>(KEYS.INVOICES, []);
     const items = getJson<LocalItem[]>(KEYS.ITEMS, []);
     const allInvoiceItems = getJson<LocalInvoiceItem[]>(KEYS.INVOICE_ITEMS, []);
@@ -885,6 +936,7 @@ export const dbMock = {
       return { success: false, message: "الفاتورة غير موجودة" };
     }
 
+    if (invoices[idx].payments?.length) return { success: false, message: lockedCreditInvoice };
     invoices[idx].status = "returned";
     invoices[idx].total = 0;
     invoices[idx].paid = 0;
@@ -922,6 +974,7 @@ export const dbMock = {
     const invoices = getJson<LocalInvoice[]>(KEYS.INVOICES, []);
     const idx = invoices.findIndex(i => i.id === id);
     if (idx !== -1) {
+      if (invoices[idx].payments?.length) return { success: false, message: lockedCreditInvoice };
       invoices[idx].customer_supplier_name = customer_supplier_name;
       invoices[idx].payment_source = payment_source;
       invoices[idx].paid = Number(paid);

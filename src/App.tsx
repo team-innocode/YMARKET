@@ -18,6 +18,7 @@ import { Menu } from "lucide-react";
 
 import InvoicesRegister from "./components/InvoicesRegister";
 import LicenseGate from "./components/LicenseGate";
+import CreditLedger from "./components/CreditLedger";
 
 const developerLaunch = new URLSearchParams(window.location.search).get("developer") === "1";
 
@@ -62,7 +63,7 @@ export default function App() {
     // Automatically route users based on primary roles
     if (user.role === "developer") {
       setActiveTab("developer");
-    } else if (user.role === "admin" || user.role === "developer") {
+    } else if (user.role === "admin") {
       setActiveTab("dashboard");
     } else if (user.role === "cashier" || user.permissions?.includes("sales")) {
       setActiveTab("sales");
@@ -90,6 +91,8 @@ export default function App() {
         return <PurchaseInvoice currentUser={currentUser} />;
       case "invoices_register":
         return <InvoicesRegister currentUser={currentUser} />;
+      case "credit":
+        return <CreditLedger operator={currentUser?.name || ""} />;
       case "items":
         return <Products currentUser={currentUser} />;
       case "inventory_audit":

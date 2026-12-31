@@ -54,6 +54,7 @@ export default function Sidebar({
     { id: "sales", label: "لوحة الكاشير", icon: ShoppingCart, permission: "sales" },
     { id: "purchases", label: "فاتورة مشتريات", icon: TrendingDown, permission: "purchases" },
     { id: "invoices_register", label: "سجل الفواتير", icon: FileText, permission: "reports" },
+    { id: "credit", label: "دفتر الأجل", icon: ClipboardList, permission: "admin" },
     { id: "items", label: "إدارة الأصناف", icon: Package, permission: "items" },
     { id: "inventory_audit", label: "جرد المخزن الكلي", icon: ClipboardCheck, permission: "items" },
     { id: "suppliers", label: "سجل الموردين", icon: Truck, permission: "suppliers" },

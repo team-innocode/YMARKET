@@ -191,6 +191,18 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
         }
 
         // --- 7. Invoices ---
+        if (urlPath === "/api/credit" && method === "GET") {
+          return createMockResponse(dbMock.getCreditInvoices());
+        }
+        if (urlPath === "/api/treasury" && method === "GET") {
+          return createMockResponse(dbMock.getTreasury());
+        }
+        const creditMatch = urlPath.match(/^\/api\/invoices\/(\d+)\/credit-payment$/);
+        if (creditMatch && method === "POST") {
+          const save = () => dbMock.recordCreditPayment(Number(creditMatch[1]), body);
+          const result = navigator.locks ? await navigator.locks.request("ymarket-credit-payment", save) : save();
+          return createMockResponse(result, result.status || 200);
+        }
         if (urlPath === "/api/invoices" && method === "GET") {
           const type = searchParams.get("type") || undefined;
           return createMockResponse(dbMock.getInvoices(type));
@@ -211,7 +223,8 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
             return createMockResponse({ error: "الفاتورة غير موجودة" }, 404);
           }
           if (method === "PUT") {
-            return createMockResponse(dbMock.updateInvoice(id, body));
+            const result = dbMock.updateInvoice(id, body);
+            return createMockResponse(result.success ? result : { ...result, error: result.message }, result.success ? 200 : 409);
           }
         }
 
@@ -220,7 +233,8 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
           return createMockResponse(dbMock.addPurchase(body));
         }
         if (urlPath === "/api/sales" && method === "POST") {
-          return createMockResponse(dbMock.addSale(body));
+          const result = dbMock.addSale(body);
+          return createMockResponse(result, result.success ? 200 : 400);
         }
         if (urlPath.startsWith("/api/sales/return/")) { // e.g. /api/sales/return/:id
           const parts = urlPath.split("/");

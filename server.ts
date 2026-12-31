@@ -7,6 +7,7 @@ import crypto from "crypto";
 import os from "os";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { creditPayment, invalidCreditPayment, creditBalanceChanged, lockedCreditInvoice, hasNamedCustomer, money } from "./src/credit";
 
 const execFileAsync = promisify(execFile);
 
@@ -1458,13 +1459,10 @@ async function startServer() {
 
       // Wrap in manual SQLite transaction logic / sequence
       const created_at = new Date().toISOString();
-      await dbRun(`
+      const { id: invoice_id } = await dbRun(`
         INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
         VALUES (?, 'purchases', ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [invoice_number, date, supplier_name, payment_source, subtotal, tax, discount, total, paid, remaining, created_by, created_at]);
-
-      const invIdRow = await dbGet("SELECT last_insert_rowid() as id");
-      const invoice_id = invIdRow.id;
 
       // Look up supplier ID if available
       let supRecord = null;
@@ -1532,6 +1530,9 @@ async function startServer() {
       if (!invoice_number || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
         return res.status(400).json({ error: "بيانات الفاتورة غير مكتملة." });
       }
+      if (money(Number(total) - Number(paid)) > 0 && !hasNamedCustomer(customer_name)) {
+        return res.status(400).json({ error: "اكتب اسم العميل لفتح حساب أجل." });
+      }
       for (const item of invoiceItems) {
         if (!item.barcode || isNaN(Number(item.quantity)) || Number(item.quantity) <= 0) {
           return res.status(400).json({ error: "بيانات الأصناف غير صحيحة." });
@@ -1550,13 +1551,10 @@ async function startServer() {
         }
       }
 
-      await dbRun(`
+      const { id: invoice_id } = await dbRun(`
         INSERT INTO invoices (invoice_number, type, date, customer_supplier_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at)
         VALUES (?, 'sales', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [invoice_number, date, customer_name, payment_source, sale_type, subtotal, tax, discount, total, paid, remaining, created_by, created_at]);
-
-      const invIdRow = await dbGet("SELECT last_insert_rowid() as id");
-      const invoice_id = invIdRow.id;
 
       for (const item of invoiceItems) {
         // We need original purchase_price to record cost_price for profit calculation!
@@ -2049,6 +2047,86 @@ async function startServer() {
       res.json({ invoice, items: invoiceItems });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  const invoiceColumns = await dbAll("PRAGMA table_info(invoices)");
+  if (!invoiceColumns.some(column => column.name === "credit_payments")) {
+    await dbRun("ALTER TABLE invoices ADD COLUMN credit_payments TEXT NOT NULL DEFAULT '[]'");
+  }
+
+  app.get("/api/credit", async (_req, res) => {
+    try {
+      const rows = await dbAll(`
+        SELECT id, invoice_number, type, date, customer_supplier_name, total, paid,
+               MAX(0, ROUND(total - COALESCE(paid, 0), 2)) AS remaining, credit_payments
+        FROM invoices
+        WHERE type IN ('sales', 'purchases') AND COALESCE(status, '') <> 'returned'
+          AND (ROUND(total - COALESCE(paid, 0), 2) > 0 OR credit_payments <> '[]')
+        ORDER BY date DESC, id DESC
+      `);
+      res.json(rows.map(({ credit_payments, ...invoice }) => ({
+        ...invoice, payments: JSON.parse(credit_payments),
+      })));
+    } catch {
+      res.status(500).json({ error: "تعذر تحميل دفتر الأجل." });
+    }
+  });
+
+  // Invoice mutations share a lock while their inventory and financial changes run.
+  const pendingInvoiceChanges = new Set<number>();
+  const guardInvoiceChange: express.RequestHandler = async (req, res, next) => {
+    if (req.method === "GET") return next();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      res.status(400).json({ error: "رقم الفاتورة غير صحيح." });
+      return;
+    }
+    if (pendingInvoiceChanges.has(id)) {
+      res.status(409).json({ error: "هناك عملية جارية على الفاتورة. حاول مرة أخرى." });
+      return;
+    }
+    pendingInvoiceChanges.add(id);
+    res.once("finish", () => pendingInvoiceChanges.delete(id));
+    try {
+      if (req.path !== "/credit-payment") {
+        const invoice = await dbGet("SELECT credit_payments FROM invoices WHERE id = ?", [id]);
+        if (invoice && invoice.credit_payments !== "[]") {
+          res.status(409).json({ error: lockedCreditInvoice });
+          return;
+        }
+      }
+      next();
+    } catch {
+      res.status(500).json({ error: "تعذر التحقق من الفاتورة." });
+    }
+  };
+  app.use("/api/invoices/:id", guardInvoiceChange);
+
+  app.post("/api/invoices/:id/credit-payment", async (req, res) => {
+    const payment = creditPayment(req.body);
+    if (!payment) return res.status(400).json({ error: invalidCreditPayment });
+    try {
+      const result = await dbRun(`
+        UPDATE invoices
+        SET paid = ROUND(COALESCE(paid, 0) + ?, 2),
+            remaining = MAX(0, ROUND(total - COALESCE(paid, 0) - ?, 2)),
+            credit_payments = json_insert(credit_payments, '$[#]', json(?))
+        WHERE id = ? AND type IN ('sales', 'purchases') AND COALESCE(status, '') <> 'returned'
+          AND ROUND(total - COALESCE(paid, 0), 2) >= ?
+          AND NOT EXISTS (SELECT 1 FROM json_each(credit_payments)
+                          WHERE json_extract(value, '$.requestId') = ?)
+      `, [payment.amount, payment.amount, JSON.stringify(payment), req.params.id, payment.amount, payment.requestId]);
+      if (!result.changes) {
+        const invoice = await dbGet(`
+          SELECT 1 FROM invoices, json_each(credit_payments)
+          WHERE invoices.id = ? AND json_extract(value, '$.requestId') = ?
+        `, [req.params.id, payment.requestId]);
+        if (!invoice) return res.status(409).json({ error: creditBalanceChanged });
+      }
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ error: "تعذر تسجيل الدفعة. حاول مرة أخرى." });
     }
   });
 
@@ -2714,6 +2792,22 @@ async function startServer() {
         if (source === 'cash_register') cash_register -= e.total_amount;
         if (source === 'main_safe') main_safe -= e.total_amount;
       });
+
+      const creditTransfers = await dbAll(`
+        SELECT invoices.type, invoices.payment_source,
+               json_extract(payment.value, '$.source') AS source,
+               SUM(json_extract(payment.value, '$.amount')) AS amount
+        FROM invoices, json_each(credit_payments) AS payment
+        WHERE COALESCE(invoices.status, '') <> 'returned'
+        GROUP BY invoices.type, invoices.payment_source, source
+      `);
+      for (const entry of creditTransfers) {
+        const signedAmount = entry.type === "sales" ? entry.amount : -entry.amount;
+        if (entry.payment_source === "cash_register") cash_register -= signedAmount;
+        if (entry.payment_source === "main_safe") main_safe -= signedAmount;
+        if (entry.source === "cash_register") cash_register += signedAmount;
+        if (entry.source === "main_safe") main_safe += signedAmount;
+      }
 
       const allTx = await dbAll("SELECT * FROM treasury_transactions");
       allTx.forEach(tx => {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { hasNamedCustomer, money, type CreditInvoice } from "../credit";
 import {
   ShoppingCart,
   Search,
@@ -25,6 +26,21 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [date, setDate] = useState("");
   const [customerName, setCustomerName] = useState("عميل نقدي افتراضي");
+  const [creditCustomers, setCreditCustomers] = useState<string[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/credit", { signal: controller.signal })
+      .then(response => response.ok ? response.json() : [])
+      .then((invoices: CreditInvoice[]) => {
+        const names = invoices.filter(invoice => invoice.type === "sales")
+          .map(invoice => invoice.customer_supplier_name?.trim())
+          .filter(hasNamedCustomer);
+        setCreditCustomers(Array.from(new Set(names)));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [saleType, setSaleType] = useState<"retail" | "wholesale">("retail");
   const [paymentSource, setPaymentSource] = useState<"cash_register" | "main_safe">("cash_register");
 
@@ -52,7 +68,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   // Calculations
   const [discount, setDiscount] = useState(0);
   const [discountPercent, setDiscountPercent] = useState<number | string>(0);
-  const [paid, setPaid] = useState(0);
+  const [enteredPaid, setPaid] = useState<number | null>(null);
 
   // States
   const [loading, setLoading] = useState(false);
@@ -335,6 +351,7 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
 
   const clearCart = () => {
     setCart([]);
+    setPaid(null);
     setDiscount(0);
     setDiscountPercent(0);
     if (barcodeInputRef.current) {
@@ -345,7 +362,9 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const subtotal = cart.reduce((add, item) => add + item.total, 0);
   const taxAmount = (subtotal * taxRate) / 100;
   const total = Math.max(0, subtotal + taxAmount - discount);
-  const remaining = paid > total ? paid - total : total - paid;
+  const paid = enteredPaid ?? money(total);
+  const remaining = Math.max(0, money(total - paid));
+  const change = Math.max(0, money(paid - total));
 
   // Handle synchronized discount % and amount changes
   const handleDiscountAmountChange = (valStr: string) => {
@@ -384,10 +403,6 @@ export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
       setDiscountPercent(Number(((discount / subtotal) * 100).toFixed(2)));
     }
   }, [subtotal]);
-
-  useEffect(() => {
-    setPaid(total);
-  }, [total]);
 
   useEffect(() => {
     const adjustCartPrices = async () => {
@@ -470,6 +485,15 @@ if (true) {
       setError("الرجاء إضافة صنف واحد على الأقل للفاتورة.");
       return;
     }
+    if (paid < 0 || !Number.isFinite(paid)) {
+      setError("أدخل مبلغًا مدفوعًا صحيحًا.");
+      return;
+    }
+    if (remaining > 0 && !hasNamedCustomer(customerName)) {
+      setError("اكتب اسم العميل لفتح حساب أجل أو اختر اسمًا مسجلًا.");
+      customerInputRef.current?.focus();
+      return;
+    }
 
     const arabicDateStr = new Intl.DateTimeFormat("ar-EG", {
       weekday: "long",
@@ -485,14 +509,14 @@ if (true) {
     const payload = {
       invoice_number: invoiceNumber,
       date,
-      customer_name: customerName,
+      customer_name: customerName.trim() || "عميل نقدي افتراضي",
       payment_source: paymentSource,
       sale_type: saleType,
       subtotal,
       tax: taxAmount,
       discount,
       total,
-      paid,
+      paid: Math.min(money(paid), money(total)),
       remaining,
       items: cart,
       created_by: currentUser?.name || "الكاشير",
@@ -524,6 +548,7 @@ if (true) {
           total,
           paid,
           remaining,
+          change,
           items: cart,
           cashier: currentUser?.name || "الكاشير",
           marketName,
@@ -533,8 +558,13 @@ if (true) {
         setShowPrintModal(true);
 
         setCart([]);
+        setPaid(null);
         setDiscount(0);
         setDiscountPercent(0);
+        if (remaining > 0) {
+          setCreditCustomers(names => Array.from(new Set([...names, customerName.trim()])));
+        }
+        setCustomerName("عميل نقدي افتراضي");
         generateInvoiceProps();
       } else {
         setError(result.error || "حدث خطأ أثناء حفظ الفاتورة.");
@@ -866,8 +896,10 @@ if (true) {
 
             {/* Customer Name */}
             <div>
-              <label className="block text-[#000000] mb-1">اسم العميل</label>
+              <label htmlFor="sales-customer-name" className="block text-[#000000] mb-1">اسم العميل</label>
               <input
+                id="sales-customer-name"
+                list="sales-credit-customers"
                 ref={customerInputRef}
                 type="text"
                 value={customerName}
@@ -875,6 +907,9 @@ if (true) {
                 placeholder="اسم العميل..."
                 className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-right text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
               />
+              <datalist id="sales-credit-customers">
+                {creditCustomers.map(name => <option key={name} value={name} />)}
+              </datalist>
             </div>
 
             {/* Totals Breakdown */}
@@ -963,17 +998,18 @@ if (true) {
                   className="w-full h-9 bg-[#b8bcb2] border border-[#888888] px-3 text-center text-xs font-bold text-[#000000] focus:outline-none focus:border-[#222222]"
                   placeholder="0.00"
                 />
-                <div className="flex gap-1 mt-1">
-                  <button type="button" onClick={() => setPaid(total)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  <button type="button" onClick={() => setPaid(null)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">كامل المبلغ</button>
+                  <button type="button" onClick={() => setPaid(0)} className="flex-1 px-2 py-1 border border-[#888888] text-[10px] font-bold">كامل المبلغ آجل</button>
                   <button type="button" onClick={() => setPaid(50)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">50</button>
                   <button type="button" onClick={() => setPaid(100)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">100</button>
                   <button type="button" onClick={() => setPaid(200)} className="flex-1 py-1 bg-[#c3c6bb] hover:bg-[#888888] text-[#000000] text-[10px] font-bold border border-[#888888] transition-colors cursor-pointer">200</button>
                 </div>
               </div>
               <div>
-                <label className="block text-[#000000] mb-1">الباقي</label>
+                <label className="block text-[#000000] mb-1">{change > 0 ? "الباقي للعميل" : "المتبقي على العميل"}</label>
                 <div className="w-full h-9 bg-[#b8bcb2] border border-[#888888] flex items-center justify-center font-bold font-mono">
-                  {(remaining || 0).toFixed(2)}
+                  {(change || remaining).toFixed(2)}
                 </div>
               </div>
             </div>
@@ -1198,8 +1234,8 @@ if (true) {
                 )}
                 {printData.remaining !== undefined && (
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#333333", marginTop: "2px" }}>
-                    <span>الباقي:</span>
-                    <span style={{ fontFamily: "monospace" }}>{(printData.remaining || 0).toFixed(2)} ج.م</span>
+                    <span>{printData.change > 0 ? "الباقي للعميل" : "المتبقي على العميل"}</span>
+                    <span style={{ fontFamily: "monospace" }}>{(printData.change || printData.remaining || 0).toFixed(2)} ج.م</span>
                   </div>
                 )}
               </div>
