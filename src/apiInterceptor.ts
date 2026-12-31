@@ -191,6 +191,9 @@ const customFetch = async function (input: RequestInfo | URL, init?: RequestInit
         }
 
         // --- 7. Invoices ---
+        if (urlPath === "/api/sales/customers" && method === "GET") {
+          return createMockResponse(dbMock.getSalesCustomers());
+        }
         if (urlPath === "/api/credit" && method === "GET") {
           return createMockResponse(dbMock.getCreditInvoices());
         }

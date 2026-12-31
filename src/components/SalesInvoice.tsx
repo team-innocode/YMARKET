@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { hasNamedCustomer, money, type CreditInvoice } from "../credit";
+import { customerNameKey, hasNamedCustomer, money, normalizeCustomerName, savedCustomerNames } from "../credit";
 import CreditInvoiceNotice from "./CreditInvoiceNotice";
 import PaymentAmountShortcuts from "./PaymentAmountShortcuts";
 import {
@@ -27,22 +27,22 @@ interface SalesInvoiceProps {
 export default function SalesInvoice({ currentUser }: SalesInvoiceProps) {
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [date, setDate] = useState("");
-  const [customerName, setCustomerName] = useState("عميل نقدي افتراضي");
-  const [creditCustomers, setCreditCustomers] = useState<string[]>([]);
+  const [customerName, setCustomerName] = useState("");
+  const [savedCustomers, setSavedCustomers] = useState<string[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/credit", { signal: controller.signal })
+    fetch("/api/sales/customers", { signal: controller.signal })
       .then(response => response.ok ? response.json() : [])
-      .then((invoices: CreditInvoice[]) => {
-        const names = invoices.filter(invoice => invoice.type === "sales")
-          .map(invoice => invoice.customer_supplier_name?.trim())
-          .filter(hasNamedCustomer);
-        setCreditCustomers(Array.from(new Set(names)));
+      .then((names: string[]) => {
+        if (!controller.signal.aborted) {
+          setSavedCustomers(current => savedCustomerNames([...names, ...current]));
+        }
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
+  const savedCustomer = savedCustomers.find(name => customerNameKey(name) === customerNameKey(customerName));
   const [saleType, setSaleType] = useState<"retail" | "wholesale">("retail");
   const [paymentSource, setPaymentSource] = useState<"cash_register" | "main_safe">("cash_register");
 
@@ -513,7 +513,7 @@ if (true) {
     const payload = {
       invoice_number: invoiceNumber,
       date,
-      customer_name: customerName.trim() || "عميل نقدي افتراضي",
+      customer_name: savedCustomer || normalizeCustomerName(customerName) || "عميل نقدي افتراضي",
       payment_source: paymentSource,
       sale_type: saleType,
       subtotal,
@@ -543,7 +543,7 @@ if (true) {
           invoice_number: invoiceNumber,
           date,
           arabicDateStr,
-          customer_name: customerName,
+          customer_name: payload.customer_name,
           payment_source: paymentSource,
           payment_method: paymentMethod,
           sale_type: saleType,
@@ -567,10 +567,10 @@ if (true) {
         setCreditTitle("");
         setDiscount(0);
         setDiscountPercent(0);
-        if (remaining > 0) {
-          setCreditCustomers(names => Array.from(new Set([...names, customerName.trim()])));
+        if (hasNamedCustomer(payload.customer_name)) {
+          setSavedCustomers(names => savedCustomerNames([...names, payload.customer_name]));
         }
-        setCustomerName("عميل نقدي افتراضي");
+        setCustomerName("");
         generateInvoiceProps();
       } else {
         setError(result.error || "حدث خطأ أثناء حفظ الفاتورة.");
@@ -901,21 +901,25 @@ if (true) {
             </div>
 
             {/* Customer Name */}
-            <div>
-              <label htmlFor="sales-customer-name" className="block text-[#000000] mb-1">اسم العميل</label>
-              <input
-                id="sales-customer-name"
-                list="sales-credit-customers"
-                ref={customerInputRef}
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="اسم العميل..."
-                className="payment-control"
-              />
-              <datalist id="sales-credit-customers">
-                {creditCustomers.map(name => <option key={name} value={name} />)}
+            <div className="grid gap-2">
+              <div className="payment-fields">
+                <label className="payment-field"><span>اسم العميل</span>
+                  <input id="sales-customer-name" list="sales-customer-suggestions" ref={customerInputRef}
+                    type="text" value={customerName} onChange={event => setCustomerName(event.target.value)}
+                    placeholder="اكتب اسم العميل" className="payment-control" />
+                </label>
+                <label className="payment-field"><span>العملاء المحفوظون</span>
+                  <select id="sales-saved-customers" className="payment-control" value={savedCustomer || ""}
+                    onChange={event => setCustomerName(event.target.value)} disabled={savedCustomers.length === 0}>
+                    <option value="">{savedCustomers.length ? "اختر عميلًا محفوظًا" : "لا يوجد عملاء محفوظون"}</option>
+                    {savedCustomers.map(name => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <datalist id="sales-customer-suggestions">
+                {savedCustomers.map(name => <option key={name} value={name} />)}
               </datalist>
+              <p className="allow-wrap text-xs text-[#444444]">اترك الاسم فارغًا للبيع النقدي بدون تسجيل عميل، أو اكتب اسمًا لحفظه مع الفاتورة.</p>
             </div>
 
             {/* Totals Breakdown */}

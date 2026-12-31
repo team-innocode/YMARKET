@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { creditSources, hasNamedCustomer, money, type CreditInvoice, type CreditPayment } from "../credit";
+import { creditSources, customerNameKey, hasNamedCustomer, money, normalizeCustomerName, type CreditInvoice, type CreditPayment } from "../credit";
 import CreditInvoiceDetails from "./CreditInvoiceDetails";
 
 const currency = new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP" });
@@ -44,14 +44,16 @@ export default function CreditLedger({ operator }: { operator: string }) {
   }, []);
 
   const accounts = useMemo(() => {
-    const groups = new Map<string, { name: string; remaining: number; entries: CreditInvoice[] }>();
+    const groups = new Map<string, { name: string; remaining: number; paid: number; open: number; entries: CreditInvoice[] }>();
     for (const invoice of invoices) {
       if (invoice.type !== type) continue;
-      const name = invoice.customer_supplier_name?.trim() || "حساب بدون اسم";
-      const named = type === "purchases" ? Boolean(invoice.customer_supplier_name?.trim()) : hasNamedCustomer(name);
-      const key = named ? `اسم:${name}` : `فاتورة:${invoice.id}`;
-      const group = groups.get(key) || { name, remaining: 0, entries: [] };
+      const name = (type === "sales" ? normalizeCustomerName(invoice.customer_supplier_name) : invoice.customer_supplier_name?.trim()) || "حساب بدون اسم";
+      const named = type === "purchases" ? Boolean(invoice.customer_supplier_name?.trim()) : hasNamedCustomer(invoice.customer_supplier_name);
+      const key = named ? `اسم:${type === "sales" ? customerNameKey(name) : name}` : `فاتورة:${invoice.id}`;
+      const group = groups.get(key) || { name, remaining: 0, paid: 0, open: 0, entries: [] };
       group.remaining = money(group.remaining + invoice.remaining);
+      group.paid = money(group.paid + (invoice.paid || 0));
+      if (invoice.remaining > 0) group.open++;
       group.entries.push(invoice);
       groups.set(key, group);
     }
@@ -192,6 +194,20 @@ export default function CreditLedger({ operator }: { operator: string }) {
               <span>{account.remaining === 0 ? "مسدد" : currency.format(account.remaining)}</span>
             </span>
           </summary>
+          {type === "sales" && (
+            <dl className="grid grid-cols-1 gap-2 border-t border-[#888888] p-3 min-[400px]:grid-cols-3" aria-label="ملخص حساب العميل">
+              {[
+                ["الفواتير المفتوحة", account.open],
+                ["المدفوع لفواتير الأجل", currency.format(account.paid)],
+                ["المستحق على العميل", currency.format(account.remaining)],
+              ].map(([label, value]) => (
+                <div className="min-w-0 border border-[#888888] bg-[#b8bcb2] p-2" key={label}>
+                  <dt className="allow-wrap text-xs">{label}</dt>
+                  <dd className="allow-wrap mt-1 font-bold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <div className="responsive-table-wrapper">
             <table className="text-right">
               <thead className="bg-[#222222] text-[#c3c6bb]">

@@ -36,9 +36,27 @@ export function creditTitle(value: unknown, remaining: number) {
   return remaining > 0 && typeof value === "string" ? value.trim().slice(0, 120) || null : null;
 }
 
-export function hasNamedCustomer(name?: string) {
-  return typeof name === "string" && Boolean(name.trim()) &&
-    !/^عميل\s+(نقدي|كاش)(\s+افتراضي)?$/.test(name.trim());
+export function normalizeCustomerName(name: unknown) {
+  return typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+}
+
+export function customerNameKey(name: unknown) {
+  return normalizeCustomerName(name).toLocaleLowerCase("ar");
+}
+
+export function hasNamedCustomer(name: unknown) {
+  const normalized = normalizeCustomerName(name);
+  return Boolean(normalized) && !/^عميل (نقدي|كاش)( افتراضي)?$/.test(normalized);
+}
+
+export function savedCustomerNames(names: unknown[]) {
+  const unique = new Map<string, string>();
+  for (const name of names) {
+    if (!hasNamedCustomer(name)) continue;
+    const key = customerNameKey(name);
+    if (!unique.has(key)) unique.set(key, normalizeCustomerName(name));
+  }
+  return [...unique.values()].sort((a, b) => a.localeCompare(b, "ar"));
 }
 
 export function creditPayment(input: Partial<CreditPayment> | null): CreditPayment | null {

@@ -1,4 +1,4 @@
-import { creditBalanceChanged, creditPayment, creditTitle, hasNamedCustomer, invalidCreditPayment, lockedCreditInvoice, money, type CreditPayment } from "./credit";
+import { creditBalanceChanged, creditPayment, creditTitle, hasNamedCustomer, invalidCreditPayment, lockedCreditInvoice, money, normalizeCustomerName, savedCustomerNames, type CreditPayment } from "./credit";
 
 // Local Browser Database (localStorage persistent SQLite replica)
 // This ensures 100% functionality when deployed to static or serverless environments (like Vercel)
@@ -121,6 +121,7 @@ const KEYS = {
   SUPPLIERS: "ymarket_suppliers",
   ITEMS: "ymarket_items",
   INVOICES: "ymarket_invoices",
+  SALES_CUSTOMERS: "ymarket_sales_customers",
   INVOICE_ITEMS: "ymarket_invoice_items",
   LOGS: "ymarket_logs",
   PARTNERS: "ymarket_partners",
@@ -690,6 +691,10 @@ export const dbMock = {
     }
     return invoices;
   },
+  getSalesCustomers: () => savedCustomerNames([
+    ...getJson<string[]>(KEYS.SALES_CUSTOMERS, []),
+    ...dbMock.getInvoices("sales").map(invoice => invoice.customer_supplier_name),
+  ]),
   getCreditInvoices: () => dbMock.getInvoices()
     .filter(invoice => invoice.status !== "returned")
     .map(invoice => ({
@@ -844,7 +849,7 @@ export const dbMock = {
     const {
       invoice_number,
       date,
-      customer_name,
+      customer_name: inputCustomerName,
       payment_source,
       sale_type,
       subtotal,
@@ -857,6 +862,7 @@ export const dbMock = {
       created_by,
     } = body;
 
+    const customer_name = normalizeCustomerName(inputCustomerName) || "عميل نقدي افتراضي";
     if (money(Number(total) - Number(paid)) > 0 && !hasNamedCustomer(customer_name)) {
       return { success: false, error: "اكتب اسم العميل لفتح حساب أجل." };
     }
@@ -923,6 +929,9 @@ export const dbMock = {
       "فاتورة مبيعات",
       `تم بيع فاتورة مبيعات رقم ${invoice_number} بقيمة ${total} للعميل ${customer_name}`
     );
+    if (hasNamedCustomer(customer_name)) {
+      setJson(KEYS.SALES_CUSTOMERS, dbMock.getSalesCustomers());
+    }
 
     return { success: true, invoice_id: newInvoiceId };
   },

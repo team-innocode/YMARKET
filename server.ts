@@ -7,7 +7,7 @@ import crypto from "crypto";
 import os from "os";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { creditPayment, creditTitle, invalidCreditPayment, creditBalanceChanged, lockedCreditInvoice, hasNamedCustomer, money } from "./src/credit";
+import { creditPayment, creditTitle, invalidCreditPayment, creditBalanceChanged, lockedCreditInvoice, hasNamedCustomer, money, normalizeCustomerName, savedCustomerNames } from "./src/credit";
 
 const execFileAsync = promisify(execFile);
 
@@ -496,6 +496,27 @@ async function startServer() {
     )
   `);
 
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS sales_customers (
+      name TEXT PRIMARY KEY COLLATE NOCASE
+    )
+  `);
+  await dbRun(`
+    INSERT OR IGNORE INTO sales_customers (name)
+    SELECT DISTINCT TRIM(customer_supplier_name) FROM invoices
+    WHERE type = 'sales' AND LENGTH(TRIM(customer_supplier_name)) > 0
+      AND TRIM(customer_supplier_name) NOT IN ('عميل نقدي', 'عميل نقدي افتراضي', 'عميل كاش', 'عميل كاش افتراضي')
+  `);
+  await dbRun(`
+    CREATE TRIGGER IF NOT EXISTS save_sales_customer
+    AFTER INSERT ON invoices
+    WHEN NEW.type = 'sales'
+      AND LENGTH(TRIM(COALESCE(NEW.customer_supplier_name, ''))) > 0
+      AND TRIM(NEW.customer_supplier_name) NOT IN ('عميل نقدي', 'عميل نقدي افتراضي', 'عميل كاش', 'عميل كاش افتراضي')
+    BEGIN
+      INSERT OR IGNORE INTO sales_customers (name) VALUES (TRIM(NEW.customer_supplier_name));
+    END
+  `);
   await dbRun(`
     CREATE TABLE IF NOT EXISTS invoice_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1507,13 +1528,26 @@ async function startServer() {
     }
   });
 
+  app.get("/api/sales/customers", async (_req, res) => {
+    try {
+      const rows = await dbAll(`
+        SELECT name FROM sales_customers
+        UNION ALL
+        SELECT DISTINCT customer_supplier_name FROM invoices WHERE type = 'sales'
+      `);
+      res.json(savedCustomerNames(rows.map(row => row.name)));
+    } catch {
+      res.status(500).json({ error: "تعذر تحميل أسماء العملاء المحفوظين." });
+    }
+  });
+
   // API - Create Sales Invoice (فاتورة مبيعات)
   app.post("/api/sales", async (req, res) => {
     try {
       const {
         invoice_number,
         date,
-        customer_name,
+        customer_name: inputCustomerName,
         payment_source, // e.g. 'cash_register'
         sale_type, // 'retail' or 'wholesale'
         subtotal,
@@ -1526,6 +1560,7 @@ async function startServer() {
         created_by
       } = req.body;
 
+      const customer_name = normalizeCustomerName(inputCustomerName) || "عميل نقدي افتراضي";
       const created_at = new Date().toISOString();
       if (!invoice_number || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
         return res.status(400).json({ error: "بيانات الفاتورة غير مكتملة." });
@@ -1718,6 +1753,7 @@ async function startServer() {
       if (opts.invoices) {
         await dbRun("DELETE FROM invoice_items");
         await dbRun("DELETE FROM invoices");
+        await dbRun("DELETE FROM sales_customers");
       }
       
       if (opts.items) {
@@ -1847,7 +1883,7 @@ async function startServer() {
   // API - Full JSON Database Backup Export
   app.get("/api/developer/backup", async (req, res) => {
     try {
-      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
+      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "sales_customers", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
       const backupData: Record<string, any[]> = {};
       for (const t of tables) {
         try {
@@ -1884,7 +1920,7 @@ async function startServer() {
   // API - Download Full Backup JSON File
   app.get("/api/backup/download-json", async (req, res) => {
     try {
-      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
+      const tables = ["users", "suppliers", "items", "invoices", "invoice_items", "sales_customers", "logs", "partners", "expenses", "settings", "inventory_audits", "inventory_audit_items"];
       const backupData: Record<string, any[]> = {};
       for (const t of tables) {
         try {
@@ -1918,6 +1954,9 @@ async function startServer() {
         return res.status(400).json({ error: "بيانات النسخة الاحتياطية غير صالحة." });
       }
 
+      if (Array.isArray(data.invoices) && !Array.isArray(data.sales_customers)) {
+        await dbRun("DELETE FROM sales_customers");
+      }
       for (const table of Object.keys(data)) {
         const rows = data[table];
         if (Array.isArray(rows)) {
